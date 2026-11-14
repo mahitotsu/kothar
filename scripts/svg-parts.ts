@@ -108,6 +108,24 @@ export function actor(x: number, y: number, w: number, h: number, lines: string[
   );
 }
 
+/** アイコンの大きさ（px）。1 行目（12px）の約 2 倍。2 行以上なら少し大きくする。 */
+export const iconSize = (lines: number): number => (lines <= 1 ? 24 : 28);
+
+/** アイコンつきの箱。左にアイコン（data URI の画像）を置き、文字を右の残りの幅の中央に並べる。アイコンは飾りなので、読み上げから外す。 */
+export function iconBox(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass, href: string): string {
+  const s = iconSize(lines.length);
+  const left = x + 10 + s + 6, right = x + w - 8;
+  const cx = (left + right) / 2;
+  const lh = 16;
+  const y0 = y + h / 2 - ((lines.length - 1) * lh) / 2 + 4;
+  lines.forEach((l, i) => fit(l, i === 0 ? 12 : 11, i === 0 ? 600 : 400, right - left, "箱"));
+  return (
+    `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>` +
+    `<image href="${href}" x="${r1(x + 10)}" y="${r1(y + (h - s) / 2)}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>` +
+    lines.map((l, i) => text(cx, y0 + i * lh, l, i === 0 ? "ink" : "ink2", i === 0 ? 12 : 11, "middle", i === 0 ? 600 : 400)).join("")
+  );
+}
+
 /** 箱をまとめる枠（ラベルは左上）。 */
 export const group = (x: number, y: number, w: number, h: number, label: string): string =>
   `<rect class="grp" x="${x}" y="${y}" width="${w}" height="${h}" rx="8"/>` + text(x + 10, y + 18, label, "ink2", 11, "start", 600);

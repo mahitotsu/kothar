@@ -1,6 +1,7 @@
 // 格子の図（構成図、レイヤー構成、コンテキスト図、フローチャート）。節点に row と col を書くと、配置と矢印の経路が自動で決まる。
 // 同じ入力なら同じ出力。矢印は直交で、節点を避ける経路を探す。見つからないときは、row と col を見直す。
-import { actor, arrow, box, diamond, frame, group, legend, lineLabel, r1, store, terminator, text, textWidth, type BoxClass } from "./svg-parts.ts";
+import { actor, arrow, box, diamond, frame, group, iconBox, iconSize, legend, lineLabel, r1, store, terminator, text, textWidth, type BoxClass } from "./svg-parts.ts";
+import type { IconLoader } from "./icon.ts";
 import { need } from "./charts-more.ts";
 
 export type Shape = "box" | "terminator" | "decision" | "actor" | "store";
@@ -15,6 +16,8 @@ export interface GridNode {
   cls?: BoxClass;
   /** 比較（compare）で、追加・削除の印を付ける。 */
   diff?: "add" | "remove";
+  /** 箱の左に置くアイコン。仕様のファイルがあるディレクトリからの、SVG ファイルへの相対パス。shape が box のときだけ。 */
+  icon?: string;
 }
 export interface GridEdge {
   from: string;
@@ -61,17 +64,34 @@ const sizeOf = (n: GridNode): { w: number; h: number } => {
   if (shape === "store") return { w: Math.max(112, Math.ceil(lw + 32)), h: Math.max(56, lh * 16 + 28) };
   if (shape === "actor") return { w: Math.max(124, Math.ceil(lw + 28 + 18)), h: Math.max(48, lh * 16 + 22) };
   if (shape === "terminator") return { w: Math.max(104, Math.ceil(lw + 40)), h: Math.max(40, lh * 16 + 20) };
+  if (n.icon !== undefined) {
+    const s = iconSize(lh);
+    return { w: Math.max(112, Math.ceil(lw + s + 32)), h: Math.max(44, lh * 16 + 20, s + 16) };
+  }
   return { w: Math.max(112, Math.ceil(lw + 28)), h: Math.max(44, lh * 16 + 20) };
 };
 
 /** 格子の図の中身（SVG の断片）と、大きさを返す。比較（compare）からも使う。 */
-export function layoutGrid(p: GridParts, allowCrossings = false): { body: string; w: number; h: number; warnings: string[] } {
+export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: IconLoader): { body: string; w: number; h: number; warnings: string[] } {
   need(p.nodes.length >= 1, "grid: nodes が空");
   const byId = new Map<string, GridNode>();
   for (const n of p.nodes) {
     need(!byId.has(n.id), `grid: 節点の id「${n.id}」が重複`);
     need(Number.isInteger(n.row) && Number.isInteger(n.col) && n.row >= 0 && n.col >= 0, `grid: 節点「${n.id}」の row と col は 0 以上の整数`);
     byId.set(n.id, n);
+    if (n.icon === undefined) continue;
+    need(typeof n.icon === "string" && n.icon !== "", `grid: 節点「${n.id}」の icon は、SVG ファイルへの相対パスで書く`);
+    need((n.shape ?? "box") === "box", `grid: 節点「${n.id}」の icon は、shape が box のときだけ使える（shape は「${n.shape}」）`);
+    need(loadIcon, `grid: 節点「${n.id}」の icon を読む基準のディレクトリがない（figure.ts で、仕様のファイルから作る）`);
+  }
+  const icons = new Map<string, string>();
+  for (const n of p.nodes) {
+    if (n.icon === undefined) continue;
+    try {
+      icons.set(n.id, (loadIcon as IconLoader)(n.icon));
+    } catch (e) {
+      throw new Error(`grid: 節点「${n.id}」の ${(e as Error).message}`);
+    }
   }
   for (const e of p.edges ?? []) {
     need(byId.has(e.from) && byId.has(e.to), `grid: 矢印の端「${e.from}」→「${e.to}」が nodes にない`);
@@ -252,7 +272,8 @@ export function layoutGrid(p: GridParts, allowCrossings = false): { body: string
     const r = R.get(n.id) as Rect;
     const cls: BoxClass = n.diff === "add" ? "kadd" : n.diff === "remove" ? "krem" : (n.cls ?? "box");
     const shape = n.shape ?? "box";
-    body += shape === "decision" ? diamond(r.cx, r.cy, r.w, r.h, n.lines, cls) : shape === "terminator" ? terminator(r.x, r.y, r.w, r.h, n.lines, cls) : shape === "store" ? store(r.x, r.y, r.w, r.h, n.lines, cls) : shape === "actor" ? actor(r.x, r.y, r.w, r.h, n.lines, cls) : box(r.x, r.y, r.w, r.h, n.lines, cls);
+    const href = icons.get(n.id);
+    body += href !== undefined ? iconBox(r.x, r.y, r.w, r.h, n.lines, cls, href) : shape === "decision" ? diamond(r.cx, r.cy, r.w, r.h, n.lines, cls) : shape === "terminator" ? terminator(r.x, r.y, r.w, r.h, n.lines, cls) : shape === "store" ? store(r.x, r.y, r.w, r.h, n.lines, cls) : shape === "actor" ? actor(r.x, r.y, r.w, r.h, n.lines, cls) : box(r.x, r.y, r.w, r.h, n.lines, cls);
     if (n.diff) body += badge(r.x + r.w - 2, r.y + 2, n.diff);
   }
   for (const { e, pts } of ordered) {
@@ -275,9 +296,9 @@ export function badge(x: number, y: number, kind: "add" | "remove"): string {
   return `<circle class="${cls} ring" cx="${r1(x)}" cy="${r1(y)}" r="9"/>${bar}${stem}`;
 }
 
-export function grid(c: GridSpec): string {
+export function grid(c: GridSpec, loadIcon?: IconLoader): string {
   const m = 20;
-  const { body, w, h } = layoutGrid(c, c.allowCrossings);
+  const { body, w, h } = layoutGrid(c, c.allowCrossings, loadIcon);
   const W2 = Math.max(720, Math.ceil(w + m * 2));
   need(W2 <= 960, `grid: 図が広すぎる（${W2}px）。列を減らす`);
   let out = `<g transform="translate(${r1((W2 - w) / 2)},${m})">${body}</g>`;

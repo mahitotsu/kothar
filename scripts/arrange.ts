@@ -1,6 +1,7 @@
 // 格子の図の自動調整。同じ行の節点どうし（列を入れ替え）、同じ列の節点どうし（行を入れ替え）を試し、警告（矢印の交差、節点の横切り）が最も少ない配置にする。
 // 行と列の順序の意味（上から下の流れなど）を壊さないよう、行をまたぐ入れ替えはしない。同じ入力なら同じ出力。
 import { layoutGrid, type GridSpec } from "./grid.ts";
+import { iconLoader, type IconLoader } from "./icon.ts";
 
 export interface Arranged {
   spec: GridSpec;
@@ -8,9 +9,10 @@ export interface Arranged {
   after: number;
 }
 
-const score = (s: GridSpec) => layoutGrid(s, s.allowCrossings).warnings.length;
-
-export function arrange(spec: GridSpec): Arranged {
+/** baseDir は、アイコン（icon）の基準のディレクトリ。仕様のファイルがあるディレクトリを渡す。 */
+export function arrange(spec: GridSpec, baseDir?: string): Arranged {
+  const load: IconLoader | undefined = baseDir === undefined ? undefined : iconLoader(baseDir);
+  const score = (s: GridSpec) => layoutGrid(s, s.allowCrossings, load).warnings.length;
   let best: GridSpec = JSON.parse(JSON.stringify(spec));
   const before = score(best);
   let cur = before;

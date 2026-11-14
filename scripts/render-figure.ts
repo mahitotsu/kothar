@@ -10,6 +10,7 @@ import { grid, layoutGrid, type GridSpec } from "./grid.ts";
 import { matrix, matrixTable, type MatrixSpec } from "./matrix.ts";
 import { sequence, type SequenceSpec } from "./sequence.ts";
 import { timeline, timelineTable, type TimelineSpec } from "./timeline.ts";
+import { iconLoader } from "./icon.ts";
 
 export type ColumnSpec = Omit<ColumnChart, "fmt"> & { kind: "columns"; decimals?: number };
 export type StackSpec = StackChart & { kind: "stacked" };
@@ -23,7 +24,13 @@ function common(spec: FigureSpec) {
 
 const KINDS = ["diagram", "columns", "stacked", "bars", "lines", "dumbbell", "heatmap", "tiles", "meter", "grid", "sequence", "timeline", "compare", "matrix"];
 
-export function renderFigure(spec: FigureSpec): string {
+/** baseDir: 節点のアイコン（icon）の基準のディレクトリ。仕様のファイルがあるディレクトリを渡す。 */
+export interface RenderOptions {
+  baseDir?: string;
+}
+const loaderOf = (opt: RenderOptions) => (opt.baseDir === undefined ? undefined : iconLoader(opt.baseDir));
+
+export function renderFigure(spec: FigureSpec, opt: RenderOptions = {}): string {
   need(KINDS.includes(spec.kind), `知らない kind: ${spec.kind}（使えるのは ${KINDS.join("、")}）`);
   common(spec);
   switch (spec.kind) {
@@ -50,13 +57,13 @@ export function renderFigure(spec: FigureSpec): string {
     case "meter":
       return meter(spec);
     case "grid":
-      return grid(spec);
+      return grid(spec, loaderOf(opt));
     case "sequence":
       return sequence(spec);
     case "timeline":
       return timeline(spec);
     case "compare":
-      return compare(spec);
+      return compare(spec, loaderOf(opt));
     case "matrix":
       return matrix(spec);
     default:
@@ -93,12 +100,12 @@ export function figureTable(spec: FigureSpec): string | null {
 }
 
 /** 配置の警告（矢印の交差、節点の横切り）。エージェントは、0 件になるまで、仕様の row と col を直す。 */
-export function lintFigure(spec: FigureSpec): string[] {
+export function lintFigure(spec: FigureSpec, opt: RenderOptions = {}): string[] {
   switch (spec.kind) {
     case "grid":
-      return layoutGrid(spec, spec.allowCrossings).warnings;
+      return layoutGrid(spec, spec.allowCrossings, loaderOf(opt)).warnings;
     case "compare":
-      return compareWarnings(spec);
+      return compareWarnings(spec, loaderOf(opt));
     default:
       return [];
   }

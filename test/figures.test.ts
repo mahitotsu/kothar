@@ -1,6 +1,8 @@
 // 図の検査。仕様（*.fig.json）から作った SVG が整っていることと、置いた SVG が生成物と一致すること。
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { groupedColumns, stackedBars } from "../scripts/chart-figures.ts";
 import { arrange } from "../scripts/arrange.ts";
@@ -175,7 +177,7 @@ describe("配置の警告と自動調整", () => {
     edges: [{ from: "a", to: "d" }, { from: "c", to: "b" }],
   };
   it("例の図は、警告が 0 件", () => {
-    for (const f of specs) assert.deepEqual(lintFigure(JSON.parse(readFileSync(f, "utf8")) as FigureSpec), [], f);
+    for (const f of specs) assert.deepEqual(lintFigure(JSON.parse(readFileSync(f, "utf8")) as FigureSpec, { baseDir: "templates/figures" }), [], f);
   });
   it("交差する矢印を、警告で指す（矢印の両端の id が入る）", () => {
     const w = lintFigure(crossing);
@@ -198,5 +200,84 @@ describe("配置の警告と自動調整", () => {
   it("compare の警告は、変更前・変更後を区別する", () => {
     const w = lintFigure({ ...base, kind: "compare", before: crossing, after: { nodes: [n("a", 0, 0)] } } as FigureSpec);
     assert.ok(w[0].startsWith("変更前の図:"));
+  });
+});
+
+describe("節点のアイコン（icon）", () => {
+  const dir = "test/fixtures";
+  const spec = JSON.parse(readFileSync(`${dir}/icon.fig.json`, "utf8")) as GridSpec;
+  const withIcon = (icon: string, extra: object = {}): GridSpec => ({ ...base, kind: "grid", nodes: [{ id: "a", row: 0, col: 0, lines: ["受付"], icon, ...extra }] }) as GridSpec;
+  const render = (s: GridSpec) => renderFigure(s, { baseDir: dir });
+  it("icon つきの仕様は、置いた SVG と一致する", () => assert.deepEqual(stale([`${dir}/icon.fig.json`]), []));
+  it("アイコンは data URI の画像で埋め込み、読み上げから外す", () => {
+    const s = generate(`${dir}/icon.fig.json`);
+    const uri = `data:image/svg+xml;base64,${readFileSync(`${dir}/icons/ok.svg`).toString("base64")}`;
+    assert.ok(s.includes(`<image href="${uri}"`) && s.includes('aria-hidden="true"'));
+    assert.equal(s.match(/<image /g)?.length, 2);
+  });
+  it("アイコンの大きさは行数に合わせ、節点は icon なしより広い", () => {
+    const s = generate(`${dir}/icon.fig.json`);
+    assert.ok(s.includes('width="24" height="24"') && s.includes('width="28" height="28"'));
+    const width = (svg: string) => Number(/<rect class="box" x="[\d.]+" y="[\d.]+" width="([\d.]+)"/.exec(svg)?.[1]);
+    const lines = ["認証サービスの受付窓口"];
+    const plain = renderFigure({ ...base, kind: "grid", nodes: [{ id: "a", row: 0, col: 0, lines }] } as GridSpec);
+    assert.ok(width(render(withIcon("icons/ok.svg", { lines }))) > width(plain));
+  });
+  it("icon は box の形にだけ付けられる", () => {
+    for (const shape of ["actor", "decision", "store", "terminator"]) assert.throws(() => render(withIcon("icons/ok.svg", { shape })), /shape が box のときだけ/);
+    assert.doesNotThrow(() => render(withIcon("icons/ok.svg", { shape: "box" })));
+  });
+  it("基準のディレクトリなしでは描かない", () => assert.throws(() => renderFigure(withIcon("icons/ok.svg")), /基準のディレクトリ/));
+  it("危険な SVG は、取り除かずにエラーにする", () => {
+    const cases: [string, RegExp][] = [
+      ["script", /<script>/], ["onload", /イベント属性/], ["http-href", /外部への参照/], ["xlink-href", /外部への参照/],
+      ["css-import", /@import/], ["css-url", /url\(\)/], ["doctype", /DOCTYPE/], ["not-svg", /<svg> でない/],
+    ];
+    for (const [name, re] of cases) assert.throws(() => render(withIcon(`icons/${name}.svg`)), re, name);
+  });
+  it("仕様のディレクトリの外、絶対パス、.svg 以外、ないファイルは、エラー", () => {
+    assert.throws(() => render(withIcon("../figures.test.ts.svg")), /外を指す/);
+    assert.throws(() => render(withIcon("icons/../../docs.test.ts")), /\.svg でない/);
+    assert.throws(() => render(withIcon("../../templates/figures/icons/db.svg")), /外を指す/);
+    assert.throws(() => render(withIcon(path.resolve(dir, "icons/ok.svg"))), /絶対パス/);
+    assert.throws(() => render(withIcon("icons/none.svg")), /ない/);
+  });
+  it("リンクを通して外を指すアイコンは、エラー", () => {
+    const tmp = mkdtempSync(path.join(tmpdir(), "kothar-icon-"));
+    try {
+      symlinkSync(path.resolve("templates/figures/icons/db.svg"), path.join(tmp, "out.svg"));
+      assert.throws(() => renderFigure(withIcon("out.svg"), { baseDir: tmp }), /リンク/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+  it("アイコンだけを変えて、SVG を作り直していないとき、stale が見つける", () => {
+    const tmp = mkdtempSync(path.join(tmpdir(), "kothar-icon-"));
+    try {
+      cpSync(`${dir}/icon.fig.json`, path.join(tmp, "icon.fig.json"));
+      cpSync(`${dir}/icons/ok.svg`, path.join(tmp, "icons/ok.svg"), { recursive: true });
+      const f = path.join(tmp, "icon.fig.json");
+      writeFileSync(svgPath(f), generate(f));
+      assert.deepEqual(stale([f]), []);
+      writeFileSync(path.join(tmp, "icons/ok.svg"), readFileSync(`${dir}/icons/ok.svg`, "utf8").replace("#2a78d6", "#eb6834"));
+      assert.deepEqual(stale([f]), [f]);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+  it("配置の警告と arrange は、icon つきの仕様でも動く", () => {
+    assert.deepEqual(lintFigure(spec, { baseDir: dir }), []);
+    const crossing: GridSpec = {
+      ...base, kind: "grid",
+      nodes: ["a", "b", "c", "d"].map((id, i) => ({ id, row: Math.floor(i / 2), col: i % 2, lines: [id], icon: "icons/ok.svg" })),
+      edges: [{ from: "a", to: "d" }, { from: "c", to: "b" }],
+    };
+    const r = arrange(crossing, dir);
+    assert.equal(r.before, 1);
+    assert.equal(r.after, 0);
+  });
+  it("compare の節点にも付けられる", () => {
+    const s = renderFigure({ ...base, kind: "compare", before: { nodes: [{ id: "a", row: 0, col: 0, lines: ["a"] }] }, after: { nodes: [{ id: "a", row: 0, col: 0, lines: ["a"], icon: "icons/ok.svg" }] } } as FigureSpec, { baseDir: dir });
+    assert.equal(s.match(/<image /g)?.length, 1);
   });
 });

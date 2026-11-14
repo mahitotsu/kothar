@@ -1,0 +1,10 @@
+{
+  "kind": "grid",
+  "title": "アイコンつきの節点（テスト）",
+  "desc": "アイコンつきの箱が、1 行と 2 行で、矢印でつながる。",
+  "nodes": [
+    { "id": "a", "row": 0, "col": 0, "icon": "icons/ok.svg", "lines": ["受付"] },
+    { "id": "b", "row": 0, "col": 1, "icon": "icons/ok.svg", "cls": "k1", "lines": ["認証", "パスキー、交換"] }
+  ],
+  "edges": [{ "from": "a", "to": "b", "label": "確かめる" }]
+}
