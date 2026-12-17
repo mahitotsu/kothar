@@ -2,7 +2,7 @@
 // 配置と経路は、格子の図（layoutGrid）と共有する。オブジェクトに row と col を書く。同じ入力なら同じ出力。
 import { frame, messageBlock, messageBlockSize, r1, text, type BoxClass, type MsgDir } from "./svg-parts.ts";
 import { need } from "./charts-more.ts";
-import { layoutGrid, type GridEdge, type GridLayout, type GridNode } from "./grid.ts";
+import { layoutGrid, longest, type GridEdge, type GridLayout, type GridNode } from "./grid.ts";
 import type { IconLoader } from "./icon.ts";
 
 export interface CommObject {
@@ -73,20 +73,6 @@ function prepare(c: CommunicationSpec) {
   }
   const nodes: GridNode[] = c.objects.map((o) => ({ id: o.id, row: o.row, col: o.col, lines: o.lines, shape: o.shape, cls: o.cls, icon: o.icon }));
   return { msgs, edges: [...edges.values()], nodes };
-}
-
-/** 経路の最も長い区間。向き（横か縦）と、経路の向きの符号を返す。 */
-function longest(pts: number[]) {
-  let best = { x1: 0, y1: 0, x2: 0, y2: 0, len: -1 };
-  for (let i = 0; i + 3 < pts.length; i += 2) {
-    const [x1, y1, x2, y2] = [pts[i], pts[i + 1], pts[i + 2], pts[i + 3]];
-    const len = Math.abs(x2 - x1) + Math.abs(y2 - y1);
-    if (len > best.len) best = { x1, y1, x2, y2, len };
-  }
-  const horizontal = Math.abs(best.y2 - best.y1) < 0.5;
-  const fwd: MsgDir = horizontal ? (best.x2 > best.x1 ? "r" : "l") : best.y2 > best.y1 ? "d" : "u";
-  const back: Record<MsgDir, MsgDir> = { r: "l", l: "r", u: "d", d: "u" };
-  return { cx: (best.x1 + best.x2) / 2, cy: (best.y1 + best.y2) / 2, horizontal, fwd, bwd: back[fwd] };
 }
 
 interface Placed {

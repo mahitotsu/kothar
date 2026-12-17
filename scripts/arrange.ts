@@ -1,7 +1,8 @@
-// 格子の図とコラボレーション図の自動調整。同じ行の節点どうし（列を入れ替え）、同じ列の節点どうし（行を入れ替え）を試し、警告（矢印の交差、節点の横切り、メッセージの重なり）が最も少ない配置にする。
+// 格子の図、コラボレーション図、状態遷移図の自動調整。同じ行の節点どうし（列を入れ替え）、同じ列の節点どうし（行を入れ替え）を試し、警告（矢印の交差、節点の横切り、メッセージの重なり）が最も少ない配置にする。
 // 行と列の順序の意味（上から下の流れなど）を壊さないよう、行をまたぐ入れ替えはしない。スイムレーンがあるときは、レーンをまたぐ入れ替えもしない。同じ入力なら同じ出力。
 import { communicationWarnings, type CommunicationSpec } from "./communication.ts";
 import { laneIndex, layoutGrid, type GridSpec } from "./grid.ts";
+import { stateWarnings, type StateSpec } from "./state.ts";
 import { iconLoader, type IconLoader } from "./icon.ts";
 
 export interface Arranged<T = GridSpec> {
@@ -11,11 +12,11 @@ export interface Arranged<T = GridSpec> {
 }
 
 /** baseDir は、アイコン（icon）の基準のディレクトリ。仕様のファイルがあるディレクトリを渡す。 */
-export function arrange<T extends GridSpec | CommunicationSpec>(spec: T, baseDir?: string): Arranged<T> {
+export function arrange<T extends GridSpec | CommunicationSpec | StateSpec>(spec: T, baseDir?: string): Arranged<T> {
   const load: IconLoader | undefined = baseDir === undefined ? undefined : iconLoader(baseDir);
   const score = (s: T): number =>
-    s.kind === "communication" ? communicationWarnings(s, load).length : layoutGrid(s, { allowCrossings: s.allowCrossings, loadIcon: load, lanes: s.lanes }).warnings.length;
-  const nodesOf = (s: T): { row: number; col: number; colSpan?: number; rowSpan?: number }[] => (s.kind === "communication" ? s.objects : s.nodes);
+    s.kind === "communication" ? communicationWarnings(s, load).length : s.kind === "state" ? stateWarnings(s, load).length : layoutGrid(s, { allowCrossings: s.allowCrossings, loadIcon: load, lanes: s.lanes }).warnings.length;
+  const nodesOf = (s: T): { row: number; col: number; colSpan?: number; rowSpan?: number }[] => (s.kind === "communication" ? s.objects : s.kind === "state" ? s.states : s.nodes);
   const lanes = spec.kind === "grid" ? spec.lanes : undefined;
   const laneOf = lanes ? laneIndex(lanes) : undefined;
   const horizontal = lanes?.dir === "horizontal";

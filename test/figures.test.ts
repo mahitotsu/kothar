@@ -11,6 +11,7 @@ import { generate, stale, svgPath, tableOf } from "../scripts/figure.ts";
 import { figureTable, lintFigure, renderFigure, type FigureSpec } from "../scripts/render-figure.ts";
 import type { GridSpec } from "../scripts/grid.ts";
 import type { CommunicationSpec } from "../scripts/communication.ts";
+import { offsetPolyline, type StateSpec } from "../scripts/state.ts";
 import { textWidth } from "../scripts/svg-parts.ts";
 
 const specs = readdirSync("templates/figures").filter((f) => f.endsWith(".fig.json")).map((f) => `templates/figures/${f}`);
@@ -18,7 +19,7 @@ const specs = readdirSync("templates/figures").filter((f) => f.endsWith(".fig.js
 describe("置いた図は、仕様の生成物と一致する", () => {
   it("例の仕様が、すべての kind にある", () => {
     const kinds = new Set(specs.map((f) => (JSON.parse(readFileSync(f, "utf8")) as { kind: string }).kind));
-    for (const k of ["diagram", "columns", "stacked", "bars", "lines", "dumbbell", "heatmap", "tiles", "meter", "grid", "sequence", "timeline", "compare", "matrix"]) assert.ok(kinds.has(k), `kind「${k}」の例がない`);
+    for (const k of ["diagram", "columns", "stacked", "bars", "lines", "dumbbell", "heatmap", "tiles", "meter", "grid", "sequence", "timeline", "compare", "matrix", "communication", "state"]) assert.ok(kinds.has(k), `kind「${k}」の例がない`);
   });
   for (const f of specs) {
     it(`${svgPath(f)}: 整った SVG で、ダーク対応で、置いたファイルと同じ`, () => {
@@ -124,6 +125,15 @@ describe("入力の検査", () => {
     bad({ ...base, kind: "grid", nodes: [n("a", 0, 0), n("b", 0, 0)] }, /同じセル/);
     bad({ ...base, kind: "grid", nodes: [n("a", 0, 0), n("b", 0, 1), n("c", 0, 2)], groups: [{ label: "g", nodes: ["a", "c"] }] }, /含む/);
     bad({ ...base, kind: "grid", nodes: [n("a", 0, 0), n("b", 0, 1)], edges: [{ from: "a", to: "b", dashed: true, dotted: true }] }, /両方/);
+  });
+  it("grid: 両端が同じ矢印、往復の矢印、同じ向きの重複は、重なって描かれるので、エラー", () => {
+    const n = (id: string, row: number, col: number) => ({ id, row, col, lines: [id] });
+    const two = [n("a", 0, 0), n("b", 0, 1)];
+    bad({ ...base, kind: "grid", nodes: two, edges: [{ from: "a", to: "a", label: "x" }] }, /両端が同じ.*state/);
+    bad({ ...base, kind: "grid", nodes: two, edges: [{ from: "a", to: "b" }, { from: "b", to: "a" }] }, /往復/);
+    bad({ ...base, kind: "grid", nodes: two, edges: [{ from: "a", to: "b", label: "x" }, { from: "a", to: "b", label: "y" }] }, /2 本ある/);
+    // compare も、同じ検査を通る
+    bad({ ...base, kind: "compare", before: { nodes: two, edges: [{ from: "a", to: "a" }] }, after: { nodes: two } }, /両端が同じ/);
   });
   it("sequence: 知らない参加者はエラー。timeline: 軸の外の日付はエラー。matrix: 座標は 0〜1", () => {
     bad({ ...base, kind: "sequence", participants: [{ id: "a", name: "A" }, { id: "b", name: "B" }], items: [{ from: "a", to: "z", label: "x" }] }, /participants にない/);
@@ -432,6 +442,85 @@ describe("コラボレーション図（communication）", () => {
   });
   it("アイコンを付けられる", () => {
     const s = renderFigure(spec([o("a", 0, 0, { icon: "icons/ok.svg" }), o("b", 0, 1)], [{ from: "a", to: "b", label: "x" }]), { baseDir: "test/fixtures" });
+    assert.equal(s.match(/<image /g)?.length, 1);
+  });
+});
+
+describe("状態遷移図（state）", () => {
+  const st = (id: string, row: number, col: number, extra: object = {}) => ({ id, row, col, lines: [id], ...extra });
+  const spec = (states: object[], transitions: object[]) => ({ ...base, kind: "state", states, transitions }) as StateSpec;
+  const two = [st("a", 0, 0), st("b", 0, 1)];
+  const bad = (s: StateSpec, re: RegExp) => assert.throws(() => renderFigure(s), re);
+  const heads = (s: string) => s.match(/<polygon class="head"/g)?.length ?? 0;
+
+  it("入力の検査: 知らない状態、開始が 2 つ、開始へ入る・終了から出る遷移、重複、自己遷移でない side、文字のある開始", () => {
+    bad(spec(two, [{ from: "a", to: "z" }]), /states にない/);
+    bad(spec([...two, st("i", 1, 0, { shape: "initial", lines: [] }), st("j", 1, 1, { shape: "initial", lines: [] })], [{ from: "i", to: "a" }]), /1 つまで/);
+    bad(spec([...two, st("i", 1, 0, { shape: "initial", lines: [] })], [{ from: "a", to: "i" }]), /開始.*へ入る/);
+    bad(spec([...two, st("f", 1, 0, { shape: "final", lines: [] })], [{ from: "f", to: "a" }]), /終了.*から出る/);
+    bad(spec(two, [{ from: "a", to: "b", event: "x" }, { from: "a", to: "b", event: "x" }]), /重複/);
+    bad(spec(two, [{ from: "a", to: "b", side: "top" }]), /自己遷移/);
+    bad(spec([...two, st("i", 1, 0, { shape: "initial" })], [{ from: "i", to: "a" }]), /文字を持たない/);
+    bad(spec([st("a", 0, 0, { shape: "choice" }), st("b", 0, 1)], [{ from: "a", to: "b" }]), /state、initial、final/);
+    bad(spec([...two, st("i", 1, 0, { shape: "initial", lines: [], icon: "icons/ok.svg" })], [{ from: "i", to: "a" }]), /^Error: state: .*icon を付けられない/);
+  });
+  it("ラベルは「イベント [ガード] / アクション」。表の双子は状態遷移表", () => {
+    const s = spec(two, [{ from: "a", to: "b", event: "e", guard: "g", action: "x" }]);
+    assert.ok(renderFigure(s).includes(">e [g] / x<"));
+    assert.equal(figureTable(s), "| 遷移元 | イベント | ガード | アクション | 遷移先 |\n|---|---|---|---|---|\n| a | e | g | x | b |");
+    const t = tableOf("templates/figures/example-state.fig.json") as string;
+    assert.ok(t.includes("| （開始） | — | — | — | 受付済み |") && t.includes("| 受付済み | 支払い失敗 | 3 回未満 | 再請求 | 受付済み |"));
+  });
+  it("往復の遷移は、ずらした 2 本で描き、ラベルが両方とも出る", () => {
+    const s = renderFigure(spec(two, [{ from: "a", to: "b", event: "行く" }, { from: "b", to: "a", event: "戻る" }]));
+    const lines = [...s.matchAll(/<polyline class="line" points="([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(lines.length, 2);
+    assert.notEqual(lines[0], lines[1]);
+    assert.equal(heads(s), 2);
+    assert.ok(s.includes(">行く<") && s.includes(">戻る<"));
+    assert.deepEqual(lintFigure(spec(two, [{ from: "a", to: "b", event: "行く" }, { from: "b", to: "a", event: "戻る" }])), []);
+  });
+  it("offsetPolyline: 直交の折れ線を、進む向きの左へずらす", () => {
+    assert.deepEqual(offsetPolyline([0, 0, 10, 0], 5), [0, -5, 10, -5]);
+    assert.deepEqual(offsetPolyline([0, 0, 10, 0, 10, 10], 5), [0, -5, 15, -5, 15, 10]);
+  });
+  it("同じ向きの遷移は、1 本の矢印に、ラベルを行で並べる", () => {
+    const s = renderFigure(spec(two, [{ from: "a", to: "b", event: "x" }, { from: "a", to: "b", event: "y" }]));
+    assert.equal(heads(s), 1);
+    assert.ok(s.includes(">x<") && s.includes(">y<"));
+  });
+  it("自己遷移は、ループで描き、ラベルを付ける。side を指定でき、省略すると重ならない辺を選ぶ", () => {
+    const s = renderFigure(spec(two, [{ from: "a", to: "a", event: "再試行" }, { from: "a", to: "b", event: "x" }]));
+    assert.equal(heads(s), 2);
+    assert.ok(s.includes(">再試行<"));
+    // side ごとに、ループの外側の辺が、状態の外にある
+    const far = [st("a", 0, 0), st("b", 1, 1)];
+    for (const side of ["top", "right", "bottom", "left"]) {
+      const svg = renderFigure(spec(far, [{ from: "a", to: "a", event: "r", side }]));
+      const rect = (svg.match(/<rect class="box" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/) as RegExpMatchArray).slice(1).map(Number);
+      const pts = (svg.match(/<polyline class="line" points="([^"]+)"/) as RegExpMatchArray)[1].split(" ").map((p) => p.split(",").map(Number));
+      const [x, y, w, h] = rect;
+      const [px, py] = pts[1];
+      const outside = { top: py < y, bottom: py > y + h, left: px < x, right: px > x + w }[side as "top"];
+      assert.ok(outside, `side ${side} のループが、状態の外に出ていない`);
+      assert.deepEqual(lintFigure(spec(far, [{ from: "a", to: "a", event: "r", side }])), []);
+    }
+    assert.deepEqual(lintFigure(spec(two, [{ from: "a", to: "a", event: "再試行" }, { from: "a", to: "b", event: "x" }])), []);
+  });
+  it("開始から到達できない状態は、警告", () => {
+    const w = lintFigure(spec([st("i", 0, 0, { shape: "initial", lines: [] }), ...[st("a", 0, 1), st("b", 0, 2)]], [{ from: "i", to: "a" }]));
+    assert.ok(w.some((x) => x.startsWith("state:") && x.includes("「b」") && x.includes("到達できない")));
+  });
+  it("遷移の交差は警告になり、arrange で減る", () => {
+    const crossing = spec([st("a", 0, 0), st("b", 0, 1), st("c", 1, 0), st("d", 1, 1)], [{ from: "a", to: "d", event: "x" }, { from: "c", to: "b", event: "y" }]);
+    const w = lintFigure(crossing);
+    assert.ok(w.length >= 1 && w.every((x) => x.startsWith("state:")));
+    const r = arrange(crossing);
+    assert.ok(r.after < r.before);
+    assert.deepEqual(lintFigure(r.spec), []);
+  });
+  it("アイコンを付けられる", () => {
+    const s = renderFigure(spec([st("a", 0, 0, { icon: "icons/ok.svg" }), st("b", 0, 1)], [{ from: "a", to: "b", event: "x" }]), { baseDir: "test/fixtures" });
     assert.equal(s.match(/<image /g)?.length, 1);
   });
 });

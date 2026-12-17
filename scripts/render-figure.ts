@@ -1,5 +1,5 @@
 // 図の仕様（*.fig.json）を SVG にする。kind の登録表。表の双子（figureTable）も、ここから出す。
-// kind: 構造・流れ = grid（格子の図: 構成、レイヤー、コンテキスト、フローチャート、スイムレーン）、communication（コラボレーション図）、sequence、timeline、compare（Before/After）、matrix（2x2）、diagram（手書き座標）。
+// kind: 構造・流れ = grid（格子の図: 構成、レイヤー、コンテキスト、フローチャート、スイムレーン）、communication（コラボレーション図）、state（状態遷移図）、sequence、timeline、compare（Before/After）、matrix（2x2）、diagram（手書き座標）。
 //       グラフ = bars（横棒）、lines（折れ線）、dumbbell、heatmap、tiles（KPI）、meter、columns（棒）、stacked（積み上げ棒）。
 import { bars, barsTable, dumbbell, dumbbellTable, heatmap, heatmapTable, lines, linesTable, meter, meterTable, need, tiles, tilesTable } from "./charts-more.ts";
 import type { BarsSpec, DumbbellSpec, HeatmapSpec, LinesSpec, MeterSpec, TilesSpec } from "./charts-more.ts";
@@ -10,12 +10,13 @@ import { compare, compareWarnings, type CompareSpec } from "./compare.ts";
 import { grid, layoutGrid, type GridSpec } from "./grid.ts";
 import { matrix, matrixTable, type MatrixSpec } from "./matrix.ts";
 import { sequence, type SequenceSpec } from "./sequence.ts";
+import { stateDiagram, stateTable, stateWarnings, type StateSpec } from "./state.ts";
 import { timeline, timelineTable, type TimelineSpec } from "./timeline.ts";
 import { iconLoader } from "./icon.ts";
 
 export type ColumnSpec = Omit<ColumnChart, "fmt"> & { kind: "columns"; decimals?: number };
 export type StackSpec = StackChart & { kind: "stacked" };
-export type FigureSpec = DiagramSpec | ColumnSpec | StackSpec | BarsSpec | LinesSpec | DumbbellSpec | HeatmapSpec | TilesSpec | MeterSpec | GridSpec | SequenceSpec | TimelineSpec | CompareSpec | MatrixSpec | CommunicationSpec;
+export type FigureSpec = DiagramSpec | ColumnSpec | StackSpec | BarsSpec | LinesSpec | DumbbellSpec | HeatmapSpec | TilesSpec | MeterSpec | GridSpec | SequenceSpec | TimelineSpec | CompareSpec | MatrixSpec | CommunicationSpec | StateSpec;
 
 /** どの図にも、題名（title）と、要点を書いた説明（desc）が要る。 */
 function common(spec: FigureSpec) {
@@ -23,7 +24,7 @@ function common(spec: FigureSpec) {
   need(spec.desc?.trim(), "desc がない（図の要点を、読み上げ用に書く）");
 }
 
-const KINDS = ["diagram", "columns", "stacked", "bars", "lines", "dumbbell", "heatmap", "tiles", "meter", "grid", "sequence", "timeline", "compare", "matrix", "communication"];
+const KINDS = ["diagram", "columns", "stacked", "bars", "lines", "dumbbell", "heatmap", "tiles", "meter", "grid", "sequence", "timeline", "compare", "matrix", "communication", "state"];
 
 /** baseDir: 節点のアイコン（icon）の基準のディレクトリ。仕様のファイルがあるディレクトリを渡す。 */
 export interface RenderOptions {
@@ -69,6 +70,8 @@ export function renderFigure(spec: FigureSpec, opt: RenderOptions = {}): string 
       return matrix(spec);
     case "communication":
       return communication(spec, loaderOf(opt));
+    case "state":
+      return stateDiagram(spec, loaderOf(opt));
     default:
       throw new Error(`知らない kind: ${(spec as { kind?: string }).kind}`);
   }
@@ -99,6 +102,8 @@ export function figureTable(spec: FigureSpec): string | null {
       return matrixTable(spec);
     case "communication":
       return communicationTable(spec);
+    case "state":
+      return stateTable(spec);
     default:
       return null;
   }
@@ -113,6 +118,8 @@ export function lintFigure(spec: FigureSpec, opt: RenderOptions = {}): string[] 
       return compareWarnings(spec, loaderOf(opt));
     case "communication":
       return communicationWarnings(spec, loaderOf(opt));
+    case "state":
+      return stateWarnings(spec, loaderOf(opt));
     default:
       return [];
   }

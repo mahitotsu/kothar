@@ -211,6 +211,8 @@ textlint の設定の雛形は、2 つのプリセットの既定から 5 つを
 - フローチャート記号（④）: 端子は楕円か角丸の長方形、処理は長方形、判断はひし形。ISO 5807:1985。https://creately.com/guides/flowchart-symbols/
 - UML のアクティビティ図（③④、複数の二次資料）: 開始は塗りの丸、活動の終了は輪の中の塗りの丸。分岐（fork）と合流（join）は、太い横棒か縦棒。区画（partition）は、行う者ごとに図を分ける領域で、スイムレーンと呼ばれる。https://learn.microsoft.com/de-de/previous-versions/visualstudio/visual-studio-2013/dd409360(v=vs.120) 、https://www.inf.ed.ac.uk/teaching/courses/seoc/2009_2010/notes/10_notes.pdf （検索結果の要約）
 - UML のコミュニケーション図（③④、複数の二次資料）: UML 1 のコラボレーション図を簡略にしたもの。オブジェクトをリンクで結び、メッセージは、リンクの近くに、受け手を向く小さな矢印と番号を付けて置く。入れ子の呼び出しは、番号に小数の接頭辞を付ける（1.1 など）。順序の追い越しや、条件・繰り返しの枠は描けない。https://en.wikipedia.org/wiki/Communication_diagram 、https://www.oreilly.com/library/view/uml-20-in/0596007957/ch10s13.html 、https://home.iscte-iul.pt/~hro/RUPSmallProjects/core.base_rup/guidances/guidelines/communication_diagram_FFFEA1B5.html （検索結果の要約）
+- UML の状態機械図（③④、複数の二次資料）: 開始は塗りの丸で、その遷移にはイベントを書かない。遷移のラベルは「トリガー [ガード] / 効果」で、3 つとも省略できる。自己遷移は、同じ状態へ戻るループの矢印で描き、状態を出て入り直す。終了の記号（輪の中の塗りの丸）は、今回の検索では確かめられず、アクティビティ図の終了の記号からの推定。https://en.wikipedia.org/wiki/UML_state_machine 、https://www.cs.up.ac.za/cs/lmarshall/TDP/Notes/_Chapter10_StateDiagrams.pdf 、https://www.statecharts.dev/glossary/self-transition.html 、https://www.ibm.com/support/knowledgecenter/en/SS4JE2_7.5.5/com.ibm.xtools.modeler.doc/topics/cstate.html （検索結果の要約）
+- 状態遷移表（④、複数の二次資料）: 現在の状態とイベントの組ごとに、次の状態とアクションを並べる。状態を行、イベントを列にする形が多い。https://en.wikipedia.org/wiki/State-transition_table 、https://www.mathworks.com/help/stateflow/ug/state-transition-tables-in-stateflow.html （検索結果の要約）
 - BPMN のレーン（④、ツールの資料）: 仕様は横と縦の両方を許す。横のレーンは左から右、縦のレーンは上から下へ流れる。横を勧める資料と、縦に対応しないツールがある。https://bpmnbox.org/_export/raw/en/rule/horizontal_diagram 、https://visual-paradigm.com/support/documents/vpuserguide/2821/286/56993_poolandlane.html （検索結果の要約）
 - ガント図（④、2 件の資料）: 水平の棒は期間、ひし形は節目、縦線は今日、矢印は依存。https://www.instagantt.com/guides/gantt-chart-best-practices
 - 2x2 マトリクス（④）: 軸を定義し、向きを明示する。象限の名前を揃える。https://roadmunk.com/product-management-blog/impact-effort-matrix
@@ -227,6 +229,7 @@ textlint の設定の雛形は、2 つのプリセットの既定から 5 つを
 - **KPI タイル:** 数字が主張のとき、グラフにしない。状態は、記号と文字を併記する。
 - **シーケンス、フローチャート、タイムライン:** 時間は下か右へ進む。判断の枝にはラベルを付ける。今日の線を引く。
 - **コラボレーション図（コミュニケーション図）:** つながり（だれとだれがやり取りするか）を主に見せる。順序が主なら、シーケンス図にする。向きは、描いた三角で示す。同期と非同期の矢じりの違いは、扱わない（シーケンス図で描く）。
+- **状態遷移図:** UML の状態機械図に倣い、状態は角丸の箱、開始と終了は、アクティビティ図と同じ記号にする。往復の遷移は、2 本の線を少し離して描く。この描き方の出典は確認できず、重なりを避けるための設計判断。表の双子は、状態を行、イベントを列にする形でなく、遷移を 1 行ずつ並べる形にする。ガードとアクションも列に書けるため。これも設計判断。
 - **スイムレーン:** 行う者ごとの帯に、手順を置く。縦（上から下）と横（左から右）の両方を選べる。BPMN は横を勧める資料があるが、文書の幅（960px まで）では、手順の多い流れは縦が収まりやすい。開始・終了・分岐・合流は、UML のアクティビティ図の記号に倣う。終了の輪に × を描く「流れの終了」は、扱わない（使う場面が少なく、記号が増えると読み手が覚える量が増える）。
 - **比較（Before/After）:** 追加と削除に、色と記号（＋、−）を併用する。この記法の出典は確認できなかった。WCAG 1.4.1 に従った設計判断で、推定。
 - **線種:** 実線、破線、点線の 3 つ。点線は、太い丸い点にし、細く薄い破線と、形・太さ・濃さの 3 つで見分けられるようにする。線種の意味は、図ごとに注記で書く。製図の線種（ISO 128 系）に倣ったが、本文は確認できなかった。設計判断で、推定。

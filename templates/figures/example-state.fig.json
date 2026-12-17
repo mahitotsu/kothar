@@ -1,0 +1,22 @@
+{
+  "kind": "state",
+  "title": "注文の状態",
+  "desc": "注文は、受付済みから支払済み、出荷済みへ進み、受け取りで終わる。支払いに失敗すると、3 回未満なら再請求する。出荷前なら、支払いを取り消して受付済みに戻せる。受付済みで取り消すと、取消済みで終わる。",
+  "states": [
+    { "id": "start", "row": 0, "col": 0, "shape": "initial" },
+    { "id": "received", "row": 0, "col": 1, "lines": ["受付済み", "entry / 在庫を引き当てる"] },
+    { "id": "paid", "row": 0, "col": 2, "lines": ["支払済み"] },
+    { "id": "cancelled", "row": 1, "col": 1, "lines": ["取消済み", "entry / 在庫を戻す"] },
+    { "id": "shipped", "row": 1, "col": 2, "lines": ["出荷済み"] },
+    { "id": "end", "row": 2, "col": 2, "shape": "final" }
+  ],
+  "transitions": [
+    { "from": "start", "to": "received" },
+    { "from": "received", "to": "received", "event": "支払い失敗", "guard": "3 回未満", "action": "再請求" },
+    { "from": "received", "to": "paid", "event": "支払い完了" },
+    { "from": "paid", "to": "received", "event": "支払い取消", "guard": "出荷前" },
+    { "from": "received", "to": "cancelled", "event": "取り消し" },
+    { "from": "paid", "to": "shipped", "event": "出荷", "action": "追跡番号を送る" },
+    { "from": "shipped", "to": "end", "event": "受け取り" }
+  ]
+}

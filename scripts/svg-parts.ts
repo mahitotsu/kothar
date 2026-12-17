@@ -217,6 +217,18 @@ export function lineLabel(cx: number, cy: number, s: string, size = 11): string 
   return `<rect class="bg" x="${r1(cx - w / 2)}" y="${r1(cy - size / 2 - 3)}" width="${r1(w)}" height="${size + 6}"/>` + text(cx, cy + size / 2 - 2, s, "ink2", size);
 }
 
+/** 複数行のラベル（状態遷移のラベル）の大きさ。 */
+export function labelBlockSize(lines: string[], size = 11): { w: number; h: number } {
+  return { w: r1(Math.max(...lines.map((l) => textWidth(l, size))) + 8), h: lines.length * (size + 4) + 4 };
+}
+
+/** 複数行のラベル。背景の色で線を切る。行は中央に揃える。中心の座標を与える。 */
+export function labelBlock(cx: number, cy: number, lines: string[], size = 11): string {
+  const { w, h } = labelBlockSize(lines, size);
+  const y = cy - h / 2;
+  return `<rect class="bg" x="${r1(cx - w / 2)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}"/>` + lines.map((l, i) => text(cx, y + 2 + (size + 4) * i + size, l, "ink2", size)).join("");
+}
+
 /** メッセージの向き（r 右、l 左、u 上、d 下）。 */
 export type MsgDir = "r" | "l" | "u" | "d";
 const MSG = { size: 11, lh: 16, pad: 6, tri: 8, gap: 5 };

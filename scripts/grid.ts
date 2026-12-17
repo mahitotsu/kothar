@@ -1,6 +1,6 @@
 // 格子の図（構成図、レイヤー構成、コンテキスト図、フローチャート、スイムレーンつきのアクティビティ図）。節点に row と col を書くと、配置と矢印の経路が自動で決まる。
 // 同じ入力なら同じ出力。矢印は直交で、節点を避ける経路を探す。見つからないときは、row と col を見直す。
-import { actor, arrow, box, diamond, diamondIconRows, diamondWidthAt, finalNode, fit, forkBar, frame, group, iconBox, iconSize, initialNode, laneBand, legend, lineLabel, r1, store, terminator, text, textWidth, type BoxClass } from "./svg-parts.ts";
+import { actor, arrow, box, diamond, diamondIconRows, diamondWidthAt, finalNode, fit, forkBar, frame, group, iconBox, iconSize, initialNode, laneBand, legend, lineLabel, r1, store, terminator, text, textWidth, type BoxClass, type MsgDir } from "./svg-parts.ts";
 import { resolveIcon, type IconLoader } from "./icon.ts";
 import { need } from "./charts-more.ts";
 
@@ -119,6 +119,8 @@ export interface GridOptions {
   lanes?: GridLanes;
   gaps?: { col?: number; row?: number };
   plain?: boolean;
+  /** 辺（線とラベル）を描かない。経路（paths）だけを返す。状態遷移図（state）が、自分で矢印を描くのに使う。 */
+  noEdges?: boolean;
 }
 export interface GridLayout {
   body: string;
@@ -150,9 +152,16 @@ export function layoutGrid(p: GridParts, opt: GridOptions = {}): GridLayout {
   }
   const icons = new Map<string, string>();
   for (const n of p.nodes) if (n.icon !== undefined) icons.set(n.id, resolveIcon(loadIcon, n.icon, `grid: 節点「${n.id}」`));
+  // 両端が同じ矢印、往復の矢印、同じ向きの重複は、経路が重なり、row と col を変えても直らない。描かずにエラーにする
+  const pairs = new Set<string>();
   for (const e of p.edges ?? []) {
     need(byId.has(e.from) && byId.has(e.to), `grid: 矢印の端「${e.from}」→「${e.to}」が nodes にない`);
     need(!(e.dashed && e.dotted), `grid: 矢印「${e.from}」→「${e.to}」に dashed と dotted の両方がある`);
+    need(e.from !== e.to, `grid: 矢印「${e.from}→${e.to}」の両端が同じ。自分への矢印は描けない。状態の自己遷移は、状態遷移図（state）で描く`);
+    const key = `${e.from}\u0000${e.to}`;
+    need(!pairs.has(key), `grid: 矢印「${e.from}→${e.to}」が 2 本ある。重なって描かれるので、1 本にまとめ、ラベルを 1 つにする`);
+    need(!pairs.has(`${e.to}\u0000${e.from}`), `grid: 矢印「${e.from}→${e.to}」と「${e.to}→${e.from}」が往復する。2 本が同じ線に重なる。状態の移り変わりなら状態遷移図（state）、やり取りならコラボレーション図（communication）かシーケンス図（sequence）で描く`);
+    pairs.add(key);
   }
   for (const g of p.groups ?? []) for (const id of g.nodes) need(byId.has(id), `grid: 枠「${g.label}」の節点「${id}」が nodes にない`);
   const cell = new Set<string>();
@@ -377,7 +386,7 @@ export function layoutGrid(p: GridParts, opt: GridOptions = {}): GridLayout {
   let body = "";
   bands.forEach((b, i) => (body += laneBand(b.x + dx, b.y + dy, b.w, b.h, b.label, { ...b.head, x: b.head.x + dx, y: b.head.y + dy }, i % 2 === 1)));
   for (const b of boxes) body += group(r1(b.x + dx), r1(b.y + dy), r1(b.w), r1(b.h), b.g.label);
-  for (const { e, pts } of ordered) {
+  for (const { e, pts } of opt.noEdges ? [] : ordered) {
     const t = tidy(pts);
     if (opt.plain) body += `<polyline class="${e.dashed ? "dash" : e.dotted ? "dot" : "line"}" points="${t.reduce<string[]>((a, v, i) => (i % 2 ? a : [...a, `${v},${t[i + 1]}`]), []).join(" ")}"/>`;
     else body += e.diff === "add" ? arrow(t, false, "ladd", "hadd") : e.diff === "remove" ? arrow(t, true, "lrem", "hrem") : arrow(t, e.dashed, e.dotted ? "dot" : "");
@@ -399,7 +408,7 @@ export function layoutGrid(p: GridParts, opt: GridOptions = {}): GridLayout {
     if (n.diff) body += badge(r.x + r.w - 2, r.y + 2, n.diff);
   }
   for (const { e, pts } of ordered) {
-    if (!e.label || opt.plain) continue;
+    if (!e.label || opt.plain || opt.noEdges) continue;
     const t = tidy(pts);
     const need_ = textWidth(e.label, 11) + 14;
     const segs = [];
@@ -409,6 +418,20 @@ export function layoutGrid(p: GridParts, opt: GridOptions = {}): GridLayout {
   }
   const rectsOut = new Map([...R].map(([k, r]) => [k, { x: r.x, y: r.y, w: r.w, h: r.h }]));
   return { body, w: r1(maxX + dx), h: r1(maxY + dy), warnings, paths: paths.map(({ e, t }) => ({ edge: e, pts: t })), rects: rectsOut };
+}
+
+/** 経路の最も長い区間。向き（横か縦）と、経路の向きの符号を返す。 */
+export function longest(pts: number[]) {
+  let best = { x1: 0, y1: 0, x2: 0, y2: 0, len: -1 };
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const [x1, y1, x2, y2] = [pts[i], pts[i + 1], pts[i + 2], pts[i + 3]];
+    const len = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+    if (len > best.len) best = { x1, y1, x2, y2, len };
+  }
+  const horizontal = Math.abs(best.y2 - best.y1) < 0.5;
+  const fwd: MsgDir = horizontal ? (best.x2 > best.x1 ? "r" : "l") : best.y2 > best.y1 ? "d" : "u";
+  const back: Record<MsgDir, MsgDir> = { r: "l", l: "r", u: "d", d: "u" };
+  return { cx: (best.x1 + best.x2) / 2, cy: (best.y1 + best.y2) / 2, horizontal, fwd, bwd: back[fwd] };
 }
 
 /** 追加（＋）・削除（−）の印。円の中に、記号を線で描く。色だけに頼らない。 */
