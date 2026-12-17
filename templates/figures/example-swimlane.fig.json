@@ -1,0 +1,38 @@
+{
+  "kind": "grid",
+  "title": "経費の申請から承認までの流れ（縦のスイムレーンの例）",
+  "desc": "申請者が出した申請を窓口が受け付け、審査が信用と書類を並行して確かめる。承認すれば窓口が通知し、しなければ審査が差し戻す。どちらも申請者が結果を受け取って終わる。",
+  "lanes": {
+    "dir": "vertical",
+    "items": [{ "label": "申請者" }, { "label": "窓口" }, { "label": "審査", "span": 2 }]
+  },
+  "nodes": [
+    { "id": "start", "row": 0, "col": 0, "shape": "initial" },
+    { "id": "apply", "row": 1, "col": 0, "lines": ["申請書を出す"] },
+    { "id": "accept", "row": 2, "col": 1, "lines": ["受け付ける", "記入漏れを見る"] },
+    { "id": "fork", "row": 3, "col": 2, "colSpan": 2, "shape": "bar" },
+    { "id": "credit", "row": 4, "col": 2, "lines": ["予算を確かめる"] },
+    { "id": "docs", "row": 4, "col": 3, "lines": ["領収書を確かめる"] },
+    { "id": "join", "row": 5, "col": 2, "colSpan": 2, "shape": "bar" },
+    { "id": "judge", "row": 6, "col": 2, "shape": "decision", "lines": ["承認するか"] },
+    { "id": "notify", "row": 6, "col": 1, "lines": ["承認を通知する"] },
+    { "id": "back", "row": 7, "col": 2, "lines": ["理由を添えて", "差し戻す"] },
+    { "id": "receive", "row": 7, "col": 0, "lines": ["結果を受け取る"] },
+    { "id": "end", "row": 8, "col": 0, "shape": "final" }
+  ],
+  "edges": [
+    { "from": "start", "to": "apply" },
+    { "from": "apply", "to": "accept" },
+    { "from": "accept", "to": "fork" },
+    { "from": "fork", "to": "credit" },
+    { "from": "fork", "to": "docs" },
+    { "from": "credit", "to": "join" },
+    { "from": "docs", "to": "join" },
+    { "from": "join", "to": "judge" },
+    { "from": "judge", "to": "notify", "label": "はい" },
+    { "from": "judge", "to": "back", "label": "いいえ" },
+    { "from": "notify", "to": "receive" },
+    { "from": "back", "to": "receive" },
+    { "from": "receive", "to": "end" }
+  ]
+}

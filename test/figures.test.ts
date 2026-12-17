@@ -281,3 +281,60 @@ describe("節点のアイコン（icon）", () => {
     assert.equal(s.match(/<image /g)?.length, 1);
   });
 });
+
+describe("スイムレーンと、アクティビティ図の記号", () => {
+  const n = (id: string, row: number, col: number, extra: object = {}) => ({ id, row, col, lines: [id], ...extra });
+  const mark = (id: string, row: number, col: number, shape: string, extra: object = {}) => ({ id, row, col, shape, ...extra });
+  const lanes = (dir: "vertical" | "horizontal", ...items: [string, number?][]) => ({ dir, items: items.map(([label, span]) => (span ? { label, span } : { label })) });
+  const spec = (nodes: object[], l?: object, edges: object[] = []) => ({ ...base, kind: "grid", nodes, edges, ...(l ? { lanes: l } : {}) }) as GridSpec;
+  const bad = (s: GridSpec, re: RegExp) => assert.throws(() => renderFigure(s), re);
+
+  it("例の図は、帯と見出し、開始の丸、終了の輪、棒を描く", () => {
+    for (const name of ["example-swimlane", "example-swimlane-h"]) {
+      const s = generate(`templates/figures/${name}.fig.json`);
+      assert.ok(s.includes('class="lane"') && s.includes('class="lane2"') && s.includes('class="lanehd"'), name);
+      assert.ok(s.includes('<circle class="solid"') && s.includes('<circle class="fin"') && s.includes('<rect class="solid"'), name);
+    }
+  });
+  it("横のレーンでは、棒は縦に長い", () => {
+    const s = generate("templates/figures/example-swimlane-h.fig.json");
+    const bar = /<rect class="solid" x="[\d.]+" y="[\d.]+" width="([\d.]+)" height="([\d.]+)"/.exec(s)!;
+    assert.ok(Number(bar[2]) > Number(bar[1]));
+  });
+  it("レーンの span の合計が、列数（行数）と合わないとエラー", () => {
+    bad(spec([n("a", 0, 0), n("b", 0, 1)], lanes("vertical", ["x"])), /span の合計（1）が、節点の列数（2）/);
+    bad(spec([n("a", 0, 0)], lanes("vertical", ["x"], ["y"])), /span の合計/);
+    bad(spec([n("a", 0, 0), n("b", 1, 0)], lanes("horizontal", ["x"])), /行数/);
+  });
+  it("棒のほかは、レーンをまたげない", () => {
+    bad(spec([n("a", 0, 0, { colSpan: 2 })], lanes("vertical", ["x"], ["y"])), /レーンをまたぐ/);
+    assert.doesNotThrow(() => renderFigure(spec([mark("f", 0, 0, "bar", { colSpan: 2 })], lanes("vertical", ["x"], ["y"]))));
+    assert.doesNotThrow(() => renderFigure(spec([n("a", 0, 0, { colSpan: 2 })], lanes("vertical", ["x", 2]))));
+  });
+  it("開始・終了・棒に文字を書くとエラー。rowSpan は棒だけ", () => {
+    for (const shape of ["initial", "final", "bar"]) bad(spec([mark("a", 0, 0, shape, { lines: ["x"] })]), /文字を持たない/);
+    bad(spec([n("a", 0, 0, { rowSpan: 2 })]), /rowSpan は、shape が bar/);
+    bad(spec([mark("a", 0, 0, "bar", { rowSpan: 2, colSpan: 2 })]), /両方/);
+    bad(spec([{ id: "a", row: 0, col: 0 }]), /lines が空/);
+  });
+  it("レーンの見出しが幅に収まらないとエラー", () => bad(spec([n("a", 0, 0)], lanes("vertical", ["とても長いレーンの名前が列の幅に入らない"])), /レーンの見出し/));
+  it("縦の棒へは、行の中央からまっすぐ横に入る（警告 0 件）", () => {
+    const s = spec([n("a", 0, 0), n("b", 1, 0), mark("j", 0, 1, "bar", { rowSpan: 2 })], lanes("horizontal", ["x"], ["y"]), [{ from: "a", to: "j" }, { from: "b", to: "j" }]);
+    assert.deepEqual(lintFigure(s), []);
+  });
+  it("arrange: 縦のレーンをまたいで、列を入れ替えない", () => {
+    // a→d と c→b が交差する。入れ替えれば直るが、a と b、c と d は別のレーン
+    const s = spec([n("a", 0, 0), n("b", 0, 1), n("c", 1, 0), n("d", 1, 1)], lanes("vertical", ["x"], ["y"]), [{ from: "a", to: "d" }, { from: "c", to: "b" }]);
+    const r = arrange(s);
+    assert.equal(r.before, 1);
+    for (const node of r.spec.nodes) assert.equal(node.col, s.nodes.find((m) => m.id === node.id)!.col);
+    const free = arrange({ ...s, lanes: undefined });
+    assert.equal(free.after, 0, "レーンがなければ、入れ替えて直る");
+  });
+  it("arrange: 横のレーンをまたいで、行を入れ替えない", () => {
+    const s = spec([n("a", 0, 0), n("b", 1, 0), n("c", 0, 1), n("d", 1, 1)], lanes("horizontal", ["x"], ["y"]), [{ from: "a", to: "d" }, { from: "c", to: "b" }]);
+    const r = arrange(s);
+    for (const node of r.spec.nodes) assert.equal(node.row, s.nodes.find((m) => m.id === node.id)!.row);
+  });
+  it("スイムレーンの図は、表にならない（null）", () => assert.equal(tableOf("templates/figures/example-swimlane.fig.json"), null));
+});

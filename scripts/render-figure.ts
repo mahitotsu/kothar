@@ -1,5 +1,5 @@
 // 図の仕様（*.fig.json）を SVG にする。kind の登録表。表の双子（figureTable）も、ここから出す。
-// kind: 構造・流れ = grid（格子の図: 構成、レイヤー、コンテキスト、フローチャート）、sequence、timeline、compare（Before/After）、matrix（2x2）、diagram（手書き座標）。
+// kind: 構造・流れ = grid（格子の図: 構成、レイヤー、コンテキスト、フローチャート、スイムレーン）、sequence、timeline、compare（Before/After）、matrix（2x2）、diagram（手書き座標）。
 //       グラフ = bars（横棒）、lines（折れ線）、dumbbell、heatmap、tiles（KPI）、meter、columns（棒）、stacked（積み上げ棒）。
 import { bars, barsTable, dumbbell, dumbbellTable, heatmap, heatmapTable, lines, linesTable, meter, meterTable, need, tiles, tilesTable } from "./charts-more.ts";
 import type { BarsSpec, DumbbellSpec, HeatmapSpec, LinesSpec, MeterSpec, TilesSpec } from "./charts-more.ts";
@@ -103,7 +103,7 @@ export function figureTable(spec: FigureSpec): string | null {
 export function lintFigure(spec: FigureSpec, opt: RenderOptions = {}): string[] {
   switch (spec.kind) {
     case "grid":
-      return layoutGrid(spec, spec.allowCrossings, loaderOf(opt)).warnings;
+      return layoutGrid(spec, spec.allowCrossings, loaderOf(opt), spec.lanes).warnings;
     case "compare":
       return compareWarnings(spec, loaderOf(opt));
     default:

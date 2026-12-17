@@ -1,0 +1,33 @@
+{
+  "kind": "grid",
+  "title": "障害の連絡から復旧までの流れ（横のスイムレーンの例）",
+  "desc": "利用者の連絡をサポートが受け、運用が影響の調査と原因の切り分けを並行して進める。両方が済んだら運用が復旧し、サポートが利用者に知らせる。",
+  "lanes": {
+    "dir": "horizontal",
+    "items": [{ "label": "利用者" }, { "label": "サポート" }, { "label": "運用", "span": 2 }]
+  },
+  "nodes": [
+    { "id": "start", "row": 0, "col": 0, "shape": "initial" },
+    { "id": "report", "row": 0, "col": 1, "lines": ["障害を連絡する"] },
+    { "id": "ticket", "row": 1, "col": 1, "lines": ["起票する"] },
+    { "id": "fork", "row": 2, "col": 2, "rowSpan": 2, "shape": "bar" },
+    { "id": "impact", "row": 2, "col": 3, "lines": ["影響を調べる"] },
+    { "id": "cause", "row": 3, "col": 3, "lines": ["原因を切り分ける"] },
+    { "id": "join", "row": 2, "col": 4, "rowSpan": 2, "shape": "bar" },
+    { "id": "fix", "row": 2, "col": 5, "lines": ["復旧する"] },
+    { "id": "inform", "row": 1, "col": 5, "lines": ["復旧を知らせる"] },
+    { "id": "end", "row": 0, "col": 5, "shape": "final" }
+  ],
+  "edges": [
+    { "from": "start", "to": "report" },
+    { "from": "report", "to": "ticket" },
+    { "from": "ticket", "to": "fork" },
+    { "from": "fork", "to": "impact" },
+    { "from": "fork", "to": "cause" },
+    { "from": "impact", "to": "join" },
+    { "from": "cause", "to": "join" },
+    { "from": "join", "to": "fix" },
+    { "from": "fix", "to": "inform" },
+    { "from": "inform", "to": "end" }
+  ]
+}

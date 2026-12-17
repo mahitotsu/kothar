@@ -19,6 +19,8 @@ export const STYLE = `<style>
   .s1 { fill: #2a78d6; } .s2 { fill: #eb6834; } .s3 { fill: #1baf7a; } .s4 { fill: #eda100; } .s5 { fill: #e87ba4; } .gray { fill: #898781; } .onfill { fill: #0b0b0b; }
   .h1 { fill: #cde2fb; } .h2 { fill: #86b6ef; } .h3 { fill: #3987e5; } .h4 { fill: #1c5cab; } .h5 { fill: #0d366b; }
   .t1, .t2, .t3 { fill: #0b0b0b; } .t4, .t5 { fill: #ffffff; }
+  .solid { fill: #0b0b0b; } .fin { fill: none; stroke: #0b0b0b; stroke-width: 1.5; }
+  .lane { fill: #f4f3f0; stroke: #e1e0d9; stroke-width: 1; } .lane2 { fill: #fcfcfb; stroke: #e1e0d9; stroke-width: 1; } .lanehd { fill: #e1e0d9; }
   .ok { fill: #0ca30c; } .warn { fill: #fab219; } .bad { fill: #d03b3b; } .glyph { stroke: #ffffff; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
   @media (prefers-color-scheme: dark) {
     .bg { fill: #1a1a19; } .ink { fill: #f0efec; } .ink2 { fill: #c3c2b7; } .ink3 { fill: #898781; } .grid { stroke: #2c2c2a; } .axis { stroke: #383835; }
@@ -32,6 +34,8 @@ export const STYLE = `<style>
     .s1 { fill: #3987e5; } .s2 { fill: #d95926; } .s3 { fill: #199e70; } .s4 { fill: #c98500; } .s5 { fill: #d55181; }
     .h1 { fill: #0d366b; } .h2 { fill: #184f95; } .h3 { fill: #256abf; } .h4 { fill: #3987e5; } .h5 { fill: #9ec5f4; }
     .t1, .t2, .t3 { fill: #f0efec; } .t4, .t5 { fill: #0b0b0b; }
+    .solid { fill: #f0efec; } .fin { stroke: #f0efec; }
+    .lane { fill: #20201f; stroke: #2c2c2a; } .lane2 { fill: #1a1a19; stroke: #2c2c2a; } .lanehd { fill: #2c2c2a; }
   }
 </style>`;
 
@@ -105,6 +109,25 @@ export function actor(x: number, y: number, w: number, h: number, lines: string[
   return (
     box(x + 12, y, w - 12, h, lines, cls).replace(/<text x="([\d.]+)"/g, (_m, tx) => `<text x="${r1(Number(tx) + 6)}"`) +
     `<circle class="ink2" cx="${cx - 12}" cy="${cy - 6}" r="4.5"/><path class="ink2" d="M${cx - 21},${cy + 10} Q${cx - 21},${cy + 1} ${cx - 12},${cy + 1} Q${cx - 3},${cy + 1} ${cx - 3},${cy + 10} Z"/>`
+  );
+}
+
+/** 開始（アクティビティ図）。塗りの丸。中心と直径を与える。 */
+export const initialNode = (cx: number, cy: number, d: number): string => `<circle class="solid" cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(d / 2)}"/>`;
+
+/** 終了（アクティビティ図）。輪の中に、塗りの丸。中心と直径を与える。 */
+export const finalNode = (cx: number, cy: number, d: number): string =>
+  `<circle class="fin" cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(d / 2 - 1)}"/><circle class="solid" cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(d / 2 - 6)}"/>`;
+
+/** 分岐・合流（fork/join）の棒。塗りの細長い矩形。 */
+export const forkBar = (x: number, y: number, w: number, h: number): string => `<rect class="solid" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="2"/>`;
+
+/** スイムレーンの帯と見出し。odd で塗りを交互にする。見出しは横書きで、帯の上端（縦のレーン）か左端（横のレーン）に置く。 */
+export function laneBand(x: number, y: number, w: number, h: number, label: string, head: { x: number; y: number; w: number; h: number }, odd: boolean): string {
+  return (
+    `<rect class="${odd ? "lane2" : "lane"}" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}"/>` +
+    `<rect class="lanehd" x="${r1(head.x)}" y="${r1(head.y)}" width="${r1(head.w)}" height="${r1(head.h)}"/>` +
+    text(head.x + head.w / 2, head.y + head.h / 2 + 4, label, "ink", 12, "middle", 600)
   );
 }
 

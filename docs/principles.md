@@ -209,6 +209,8 @@ textlint の設定の雛形は、2 つのプリセットの既定から 5 つを
 - Few, 二軸の批判（②、二次資料経由）: 二軸を正当化できる場面は見つからないと結論した。https://peltiertech.com/secondary-axes-in-charts-2/ 。本文は未取得
 - UML のシーケンス図（③④、複数の二次資料）: ライフラインは縦の破線で、時間は下へ進む。戻りのメッセージは破線。https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-2012/dd409377(v=vs.110) ほか
 - フローチャート記号（④）: 端子は楕円か角丸の長方形、処理は長方形、判断はひし形。ISO 5807:1985。https://creately.com/guides/flowchart-symbols/
+- UML のアクティビティ図（③④、複数の二次資料）: 開始は塗りの丸、活動の終了は輪の中の塗りの丸。分岐（fork）と合流（join）は、太い横棒か縦棒。区画（partition）は、行う者ごとに図を分ける領域で、スイムレーンと呼ばれる。https://learn.microsoft.com/de-de/previous-versions/visualstudio/visual-studio-2013/dd409360(v=vs.120) 、https://www.inf.ed.ac.uk/teaching/courses/seoc/2009_2010/notes/10_notes.pdf （検索結果の要約）
+- BPMN のレーン（④、ツールの資料）: 仕様は横と縦の両方を許す。横のレーンは左から右、縦のレーンは上から下へ流れる。横を勧める資料と、縦に対応しないツールがある。https://bpmnbox.org/_export/raw/en/rule/horizontal_diagram 、https://visual-paradigm.com/support/documents/vpuserguide/2821/286/56993_poolandlane.html （検索結果の要約）
 - ガント図（④、2 件の資料）: 水平の棒は期間、ひし形は節目、縦線は今日、矢印は依存。https://www.instagantt.com/guides/gantt-chart-best-practices
 - 2x2 マトリクス（④）: 軸を定義し、向きを明示する。象限の名前を揃える。https://roadmunk.com/product-management-blog/impact-effort-matrix
 - ColorBrewer（②、二次資料経由）: 順序のあるデータには、明から暗の単色階調。https://en.wikipedia.org/wiki/ColorBrewer
@@ -223,6 +225,7 @@ textlint の設定の雛形は、2 つのプリセットの既定から 5 つを
 - **ヒートマップ:** 単色階調で濃さを表す。値を文字でも書く。階調は 3:1 の対象外とされるが、値の文字で補う。
 - **KPI タイル:** 数字が主張のとき、グラフにしない。状態は、記号と文字を併記する。
 - **シーケンス、フローチャート、タイムライン:** 時間は下か右へ進む。判断の枝にはラベルを付ける。今日の線を引く。
+- **スイムレーン:** 行う者ごとの帯に、手順を置く。縦（上から下）と横（左から右）の両方を選べる。BPMN は横を勧める資料があるが、文書の幅（960px まで）では、手順の多い流れは縦が収まりやすい。開始・終了・分岐・合流は、UML のアクティビティ図の記号に倣う。終了の輪に × を描く「流れの終了」は、扱わない（使う場面が少なく、記号が増えると読み手が覚える量が増える）。
 - **比較（Before/After）:** 追加と削除に、色と記号（＋、−）を併用する。この記法の出典は確認できなかった。WCAG 1.4.1 に従った設計判断で、推定。
 - **線種:** 実線、破線、点線の 3 つ。点線は、太い丸い点にし、細く薄い破線と、形・太さ・濃さの 3 つで見分けられるようにする。線種の意味は、図ごとに注記で書く。製図の線種（ISO 128 系）に倣ったが、本文は確認できなかった。設計判断で、推定。
 
@@ -248,4 +251,5 @@ textlint の設定の雛形は、2 つのプリセットの既定から 5 つを
 - **指針の本文:** INCOSE Guide to Writing Requirements、JTCA『日本語スタイルガイド』、AR 25-50 の原文、ISO 704。
 - **規則の出典:** 「数字は 1 段落に 3 個まで」「表は 5 列まで」。既存の規則として保つ。出典を探す作業は残る。
 - **図の出典:** Tufte の本文、Few の仕様書、FT Visual Vocabulary、ISO 5807 の本文、UML 仕様の原文。Now/Next/Later の出典。差分表示（追加・削除）の記法の出典。線種（実線、破線、点線）の使い分けの出典（ISO 128 系）。
+- **図の記号とレーンの出典:** UML 仕様の原文のうち、アクティビティ図の記号と区画。BPMN 2.0 仕様の原文のうち、レーンの向き。
 - **確認の方法:** 有料の規格は、購入するか、公開された目次と要約で確かめる。書籍は、図書館で確かめる。
