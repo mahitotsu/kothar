@@ -76,35 +76,63 @@ export function box(x: number, y: number, w: number, h: number, lines: string[],
   );
 }
 
-/** 端子（開始・終了）。角が半円の箱。 */
-export function terminator(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass = "box"): string {
+/** 端子（開始・終了）。角が半円の箱。href があれば、半円の内側の左にアイコンを置く。 */
+export function terminator(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass = "box", href?: string): string {
+  if (href !== undefined) return iconBox(x, y, w, h, lines, cls, href, h / 2, 14);
   return box(x, y, w, h, lines, cls).replace(/rx="6"/, `rx="${h / 2}"`);
 }
 
-/** 判断（ひし形）。中央に文字。 */
-export function diamond(cx: number, cy: number, w: number, h: number, lines: string[], cls: BoxClass = "box"): string {
+/** アイコンつきの判断の、縦の配置（中心からの距離）。top はアイコンの上端、y0 は 1 行目の文字の基線。 */
+export function diamondIconRows(n: number): { top: number; y0: number } {
+  const s = iconSize(n);
+  const top = -(s + 6 + (n - 1) * 15 + 12) / 2;
+  return { top, y0: top + s + 16 };
+}
+
+/** ひし形の、中心から dy だけ離れた高さでの、文字に使える幅（文字の高さの半分 6px を見込む）。 */
+export const diamondWidthAt = (w: number, h: number, dy: number): number => w * (1 - (2 * (Math.abs(dy) + 6)) / h);
+
+/** 判断（ひし形）。中央に文字。href があれば、文字の上に、中央揃えでアイコンを置く（ひし形の左右は狭いため）。 */
+export function diamond(cx: number, cy: number, w: number, h: number, lines: string[], cls: BoxClass = "box", href?: string): string {
   const lh = 15;
+  if (href !== undefined) {
+    const s = iconSize(lines.length);
+    const { top, y0 } = diamondIconRows(lines.length);
+    // 文字の行の高さでの、ひし形の幅に収まること
+    lines.forEach((l, i) => fit(l, 12, 600, diamondWidthAt(w, h, y0 + i * lh - 4) - 12, "判断"));
+    const pts = `${r1(cx)},${r1(cy - h / 2)} ${r1(cx + w / 2)},${r1(cy)} ${r1(cx)},${r1(cy + h / 2)} ${r1(cx - w / 2)},${r1(cy)}`;
+    return `<polygon class="${cls}" points="${pts}"/>` + iconImage(href, cx - s / 2, cy + top, s) + lines.map((l, i) => text(cx, cy + y0 + i * lh, l, "ink", 12, "middle", 600)).join("");
+  }
   const y0 = cy - ((lines.length - 1) * lh) / 2 + 4;
   lines.forEach((l) => fit(l, 12, 600, w * 0.62, "判断"));
   const pts = `${r1(cx)},${r1(cy - h / 2)} ${r1(cx + w / 2)},${r1(cy)} ${r1(cx)},${r1(cy + h / 2)} ${r1(cx - w / 2)},${r1(cy)}`;
   return `<polygon class="${cls}" points="${pts}"/>` + lines.map((l, i) => text(cx, y0 + i * lh, l, "ink", 12, "middle", 600)).join("");
 }
 
-/** 蓄積（データベースなど）。円筒の形。 */
-export function store(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass = "box"): string {
+/** 蓄積（データベースなど）。円筒の形。href があれば、胴の左にアイコンを置き、文字を右へずらす。 */
+export function store(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass = "box", href?: string): string {
   const e = 7;
-  lines.forEach((l, i) => fit(l, i === 0 ? 12 : 11, i === 0 ? 600 : 400, w - 16, "蓄積"));
+  const s = href === undefined ? 0 : iconSize(lines.length);
+  const left = href === undefined ? x + 8 : x + 10 + s + 6, right = x + w - 8;
+  lines.forEach((l, i) => fit(l, i === 0 ? 12 : 11, i === 0 ? 600 : 400, right - left, "蓄積"));
   const lh = 16;
-  const y0 = y + h / 2 + e / 2 - ((lines.length - 1) * lh) / 2 + 4;
+  const mid = y + h / 2 + e / 2;
+  const y0 = mid - ((lines.length - 1) * lh) / 2 + 4;
+  const tx = href === undefined ? x + w / 2 : (left + right) / 2;
   return (
     `<path class="${cls}" d="M${x},${y + e} A${w / 2},${e} 0 0 1 ${x + w},${y + e} L${x + w},${y + h - e} A${w / 2},${e} 0 0 1 ${x},${y + h - e} Z"/>` +
     `<path class="${cls}" d="M${x},${y + e} A${w / 2},${e} 0 0 0 ${x + w},${y + e}" fill="none"/>` +
-    lines.map((l, i) => text(x + w / 2, y0 + i * lh, l, i === 0 ? "ink" : "ink2", i === 0 ? 12 : 11, "middle", i === 0 ? 600 : 400)).join("")
+    (href === undefined ? "" : iconImage(href, x + 10, mid - s / 2, s)) +
+    lines.map((l, i) => text(tx, y0 + i * lh, l, i === 0 ? "ink" : "ink2", i === 0 ? 12 : 11, "middle", i === 0 ? 600 : 400)).join("")
   );
 }
 
-/** 利用者・外部の人（頭と肩の印つきの箱）。 */
-export function actor(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass = "box"): string {
+/** 利用者・外部の人（頭と肩の印つきの箱）。href があれば、印の代わりに、箱の左にアイコンを置く。 */
+export function actor(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass = "box", href?: string): string {
+  if (href !== undefined) {
+    const s = iconSize(lines.length);
+    return iconImage(href, x, y + (h - s) / 2, s) + box(x + s + 4, y, w - s - 4, h, lines, cls);
+  }
   const cx = x + 18, cy = y + h / 2;
   return (
     box(x + 12, y, w - 12, h, lines, cls).replace(/<text x="([\d.]+)"/g, (_m, tx) => `<text x="${r1(Number(tx) + 6)}"`) +
@@ -134,17 +162,21 @@ export function laneBand(x: number, y: number, w: number, h: number, label: stri
 /** アイコンの大きさ（px）。1 行目（12px）の約 2 倍。2 行以上なら少し大きくする。 */
 export const iconSize = (lines: number): number => (lines <= 1 ? 24 : 28);
 
-/** アイコンつきの箱。左にアイコン（data URI の画像）を置き、文字を右の残りの幅の中央に並べる。アイコンは飾りなので、読み上げから外す。 */
-export function iconBox(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass, href: string): string {
+/** アイコンの画像（data URI）。飾りなので、読み上げから外す。 */
+export const iconImage = (href: string, x: number, y: number, s: number): string =>
+  `<image href="${href}" x="${r1(x)}" y="${r1(y)}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>`;
+
+/** アイコンつきの箱。左にアイコン（data URI の画像）を置き、文字を右の残りの幅の中央に並べる。rx は角の丸み、inset は左端からアイコンまで。 */
+export function iconBox(x: number, y: number, w: number, h: number, lines: string[], cls: BoxClass, href: string, rx = 6, inset = 10): string {
   const s = iconSize(lines.length);
-  const left = x + 10 + s + 6, right = x + w - 8;
+  const left = x + inset + s + 6, right = x + w - (rx > 6 ? inset : 8);
   const cx = (left + right) / 2;
   const lh = 16;
   const y0 = y + h / 2 - ((lines.length - 1) * lh) / 2 + 4;
   lines.forEach((l, i) => fit(l, i === 0 ? 12 : 11, i === 0 ? 600 : 400, right - left, "箱"));
   return (
-    `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/>` +
-    `<image href="${href}" x="${r1(x + 10)}" y="${r1(y + (h - s) / 2)}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>` +
+    `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}"/>` +
+    iconImage(href, x + inset, y + (h - s) / 2, s) +
     lines.map((l, i) => text(cx, y0 + i * lh, l, i === 0 ? "ink" : "ink2", i === 0 ? 12 : 11, "middle", i === 0 ? 600 : 400)).join("")
   );
 }

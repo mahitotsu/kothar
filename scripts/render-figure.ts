@@ -35,7 +35,7 @@ export function renderFigure(spec: FigureSpec, opt: RenderOptions = {}): string 
   common(spec);
   switch (spec.kind) {
     case "diagram":
-      return diagram(spec);
+      return diagram(spec, loaderOf(opt));
     case "columns": {
       const { kind: _k, decimals, ...c } = spec;
       return groupedColumns({ ...c, fmt: (n) => (decimals === undefined ? String(n) : n.toFixed(decimals)) });
@@ -59,7 +59,7 @@ export function renderFigure(spec: FigureSpec, opt: RenderOptions = {}): string 
     case "grid":
       return grid(spec, loaderOf(opt));
     case "sequence":
-      return sequence(spec);
+      return sequence(spec, loaderOf(opt));
     case "timeline":
       return timeline(spec);
     case "compare":

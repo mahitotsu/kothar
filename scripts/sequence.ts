@@ -1,5 +1,6 @@
 // シーケンス図。参加者が横、時間が上から下。呼び出しは実線と塗りの矢じり、戻りは破線と開いた矢じり。同じ入力なら同じ出力。
-import { arrow, box, frame, lineLabel, openArrow, r1, text, textWidth, type BoxClass } from "./svg-parts.ts";
+import { arrow, box, frame, iconBox, iconSize, lineLabel, openArrow, r1, text, textWidth, type BoxClass } from "./svg-parts.ts";
+import { resolveIcon, type IconLoader } from "./icon.ts";
 import { need } from "./charts-more.ts";
 
 export interface SeqParticipant {
@@ -8,6 +9,8 @@ export interface SeqParticipant {
   /** 名前の下の補足（技術、役割）。 */
   sub?: string;
   cls?: BoxClass;
+  /** 見出しの左に置くアイコン。仕様のファイルがあるディレクトリからの、SVG ファイルへの相対パス。 */
+  icon?: string;
 }
 export type SeqItem =
   | { from: string; to: string; label: string; type?: "call" | "return" | "self" }
@@ -21,7 +24,7 @@ export interface SequenceSpec {
   note?: string;
 }
 
-export function sequence(c: SequenceSpec): string {
+export function sequence(c: SequenceSpec, loadIcon?: IconLoader): string {
   need(c.participants.length >= 2, "sequence: participants は 2 つ以上");
   const idx = new Map(c.participants.map((p, i) => [p.id, i]));
   need(idx.size === c.participants.length, "sequence: 参加者の id が重複");
@@ -30,7 +33,9 @@ export function sequence(c: SequenceSpec): string {
     return idx.get(id) as number;
   };
   const n = c.participants.length;
-  const headW = c.participants.map((p) => Math.max(104, textWidth(p.name, 12, 600) + 28, p.sub ? textWidth(p.sub, 11) + 28 : 0));
+  const icons = c.participants.map((p) => (p.icon === undefined ? undefined : resolveIcon(loadIcon, p.icon, `sequence: 参加者「${p.id}」`)));
+  const iconW = (i: number, lines: number) => (icons[i] === undefined ? 0 : iconSize(lines) + 6);
+  const headW = c.participants.map((p, i) => Math.max(104, textWidth(p.name, 12, 600) + 28 + iconW(i, p.sub ? 2 : 1), p.sub ? textWidth(p.sub, 11) + 28 + iconW(i, 2) : 0));
   // 隣り合う参加者の間隔: 見出しの幅と、メッセージのラベルの幅から決める
   const gap = headW.slice(0, -1).map((w, i) => w / 2 + headW[i + 1] / 2 + 16);
   const msgs = c.items.filter((i): i is Extract<SeqItem, { from: string }> => "from" in i);
@@ -54,7 +59,11 @@ export function sequence(c: SequenceSpec): string {
   const rows = c.items.length;
   const bottom = y0 + rows * step + 8;
   c.participants.forEach((p, i) => (body += `<line class="dash" x1="${r1(xs[i])}" x2="${r1(xs[i])}" y1="${top + headH}" y2="${bottom}"/>`));
-  c.participants.forEach((p, i) => (body += box(r1(xs[i] - headW[i] / 2), top, headW[i], headH, p.sub ? [p.name, p.sub] : [p.name], p.cls ?? "box")));
+  c.participants.forEach((p, i) => {
+    const [x, lines, cls] = [r1(xs[i] - headW[i] / 2), p.sub ? [p.name, p.sub] : [p.name], p.cls ?? "box"];
+    const href = icons[i];
+    body += href === undefined ? box(x, top, headW[i], headH, lines, cls) : iconBox(x, top, headW[i], headH, lines, cls, href);
+  });
   c.items.forEach((it, k) => {
     const y = y0 + k * step;
     if ("note" in it) {

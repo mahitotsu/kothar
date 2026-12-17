@@ -1,13 +1,13 @@
 {
   "kind": "grid",
   "title": "アイコンつきの構成図（例）",
-  "desc": "利用者の要求は、配信層を通って API に届く。API は、認証サービスで本人を確かめ、データベースに記録する。アイコンは、仕様の隣の icons/ に置いた自作の SVG。",
+  "desc": "利用者の要求は、配信層を通って API に届く。API は、認証サービスで本人を確かめ、データベースに記録する。アイコンは、仕様の隣の icons/ に置いた自作の SVG で、箱、利用者、データベースの形に付けられる。",
   "nodes": [
-    { "id": "user", "row": 0, "col": 0, "shape": "actor", "lines": ["利用者", "ブラウザ"] },
+    { "id": "user", "row": 0, "col": 0, "shape": "actor", "icon": "icons/user.svg", "lines": ["利用者", "ブラウザ"] },
     { "id": "edge", "row": 0, "col": 1, "icon": "icons/edge.svg", "lines": ["配信層", "キャッシュ、TLS"] },
     { "id": "api", "row": 0, "col": 2, "cls": "k1", "lines": ["注文 API"] },
     { "id": "auth", "row": 1, "col": 2, "icon": "icons/auth.svg", "lines": ["認証サービス", "パスキー、トークン"] },
-    { "id": "db", "row": 1, "col": 1, "icon": "icons/db.svg", "lines": ["データベース", "注文の記録"] }
+    { "id": "db", "row": 1, "col": 1, "shape": "store", "icon": "icons/db.svg", "lines": ["データベース", "注文の記録"] }
   ],
   "groups": [{ "label": "クラウドの境界", "nodes": ["edge", "api", "auth", "db"] }],
   "edges": [

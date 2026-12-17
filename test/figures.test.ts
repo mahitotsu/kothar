@@ -223,9 +223,30 @@ describe("節点のアイコン（icon）", () => {
     const plain = renderFigure({ ...base, kind: "grid", nodes: [{ id: "a", row: 0, col: 0, lines }] } as GridSpec);
     assert.ok(width(render(withIcon("icons/ok.svg", { lines }))) > width(plain));
   });
-  it("icon は box の形にだけ付けられる", () => {
-    for (const shape of ["actor", "decision", "store", "terminator"]) assert.throws(() => render(withIcon("icons/ok.svg", { shape })), /shape が box のときだけ/);
-    assert.doesNotThrow(() => render(withIcon("icons/ok.svg", { shape: "box" })));
+  it("icon は、box のほか、actor、decision、store、terminator にも付く", () => {
+    for (const shape of ["box", "actor", "decision", "store", "terminator"]) {
+      for (const lines of [["受付"], ["トークンが", "有効か"]]) assert.equal(render(withIcon("icons/ok.svg", { shape, lines })).match(/<image /g)?.length, 1, `${shape} ${lines.length} 行`);
+    }
+  });
+  it("文字のない記号（initial、final、bar）には、icon を付けられない", () => {
+    for (const shape of ["initial", "final", "bar"]) assert.throws(() => render({ ...base, kind: "grid", nodes: [{ id: "a", row: 0, col: 0, shape, icon: "icons/ok.svg" }] } as GridSpec), /icon を付けられない/, shape);
+  });
+  it("actor では、人の印をアイコンに置き換える", () => {
+    const plain = renderFigure({ ...base, kind: "grid", nodes: [{ id: "a", row: 0, col: 0, shape: "actor", lines: ["利用者"] }] } as GridSpec);
+    const s = render(withIcon("icons/ok.svg", { shape: "actor", lines: ["利用者"] }));
+    assert.ok(plain.includes('<circle class="ink2"') && !s.includes('<circle class="ink2"'));
+  });
+  it("形ごとに、icon つきの節点は、icon なしより広い（判断は高い）", () => {
+    // 隣（右）と下に k1 の箱を置き、その位置のずれで、節点の幅と高さを測る
+    const at = (shape: string, icon?: string) => {
+      const a = { id: "a", row: 0, col: 0, shape, lines: ["とても長い名前の受付窓口"], ...(icon ? { icon } : {}) };
+      const svg = renderFigure({ ...base, kind: "grid", nodes: [a, { id: "r", row: 0, col: 1, cls: "k1", lines: ["r"] }, { id: "d", row: 1, col: 1, cls: "k2", lines: ["d"] }] } as GridSpec, { baseDir: dir });
+      const pos = (cls: string) => /<rect class="([^"]+)" x="([\d.]+)" y="([\d.]+)"/g;
+      const get = (cls: string) => [...svg.matchAll(pos(cls))].find((m) => m[1] === cls)!;
+      return { x: Number(get("k1")[2]), y: Number(get("k2")[3]) };
+    };
+    for (const shape of ["actor", "store", "terminator", "decision"]) assert.ok(at(shape, "icons/ok.svg").x > at(shape).x, `${shape} の幅`);
+    assert.ok(at("decision", "icons/ok.svg").y > at("decision").y, "decision の高さ");
   });
   it("基準のディレクトリなしでは描かない", () => assert.throws(() => renderFigure(withIcon("icons/ok.svg")), /基準のディレクトリ/));
   it("危険な SVG は、取り除かずにエラーにする", () => {
@@ -275,6 +296,29 @@ describe("節点のアイコン（icon）", () => {
     const r = arrange(crossing, dir);
     assert.equal(r.before, 1);
     assert.equal(r.after, 0);
+  });
+  it("sequence の参加者に付き、見出しが広くなる", () => {
+    const seq = (icon?: string) => ({ ...base, kind: "sequence", participants: [{ id: "a", name: "利用者", ...(icon ? { icon } : {}) }, { id: "b", name: "認証サービスの窓口" }], items: [{ from: "a", to: "b", label: "x" }] }) as FigureSpec;
+    const headW = (svg: string) => [...svg.matchAll(/<rect class="box" x="[\d.]+" y="16" width="([\d.]+)"/g)].map((m) => Number(m[1]));
+    const s = renderFigure(seq("icons/ok.svg"), { baseDir: dir });
+    assert.equal(s.match(/<image /g)?.length, 1);
+    assert.ok(headW(s).length === 2);
+    assert.throws(() => renderFigure(seq("icons/ok.svg")), /sequence: 参加者「a」の icon を読む基準のディレクトリ/);
+    assert.throws(() => renderFigure(seq("icons/script.svg"), { baseDir: dir }), /<script>/);
+    const plainLong = renderFigure({ ...(seq() as object), participants: [{ id: "a", name: "認証サービスの受付窓口です" }, { id: "b", name: "b" }] } as FigureSpec);
+    const iconLong = renderFigure({ ...(seq() as object), participants: [{ id: "a", name: "認証サービスの受付窓口です", icon: "icons/ok.svg" }, { id: "b", name: "b" }] } as FigureSpec, { baseDir: dir });
+    assert.ok(headW(iconLong)[0] > headW(plainLong)[0]);
+  });
+  it("diagram の箱に付く。低すぎる箱と、文字が収まらない箱は、エラー", () => {
+    const dg = (box: number[], lines: string[]) => ({ ...base, kind: "diagram", height: 120, parts: [{ box, lines, icon: "icons/ok.svg" }] }) as FigureSpec;
+    assert.equal(renderFigure(dg([10, 10, 160, 44], ["受付"]), { baseDir: dir }).match(/<image /g)?.length, 1);
+    assert.throws(() => renderFigure(dg([10, 10, 160, 28], ["受付"]), { baseDir: dir }), /高さ（28px）が、アイコン（24px）に足りない/);
+    assert.throws(() => renderFigure(dg([10, 10, 80, 44], ["認証サービスの受付"]), { baseDir: dir }), /収まらない/);
+    assert.throws(() => renderFigure(dg([10, 10, 160, 44], ["受付"])), /diagram: 箱「受付」の icon を読む基準のディレクトリ/);
+  });
+  it("例の図: 利用者とデータベースの形、シーケンス図の参加者に、アイコンが付く", () => {
+    assert.equal(generate("templates/figures/example-icons.fig.json").match(/<image /g)?.length, 4);
+    assert.equal(generate("templates/figures/example-icons-sequence.fig.json").match(/<image /g)?.length, 4);
   });
   it("compare の節点にも付けられる", () => {
     const s = renderFigure({ ...base, kind: "compare", before: { nodes: [{ id: "a", row: 0, col: 0, lines: ["a"] }] }, after: { nodes: [{ id: "a", row: 0, col: 0, lines: ["a"], icon: "icons/ok.svg" }] } } as FigureSpec, { baseDir: dir });

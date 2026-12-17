@@ -59,3 +59,14 @@ export function iconLoader(baseDir: string): IconLoader {
     return uri;
   };
 }
+
+/** 要素（where: 「grid: 節点「a」」など）のアイコンを読み、data URI を返す。基準のディレクトリがないとき、読めないときは、where を前に付けたエラーにする。 */
+export function resolveIcon(loader: IconLoader | undefined, rel: unknown, where: string): string {
+  if (typeof rel !== "string" || rel === "") throw new Error(`${where}の icon は、SVG ファイルへの相対パスで書く`);
+  if (!loader) throw new Error(`${where}の icon を読む基準のディレクトリがない（figure.ts で、仕様のファイルから作る）`);
+  try {
+    return loader(rel);
+  } catch (e) {
+    throw new Error(`${where}の ${(e as Error).message}`);
+  }
+}

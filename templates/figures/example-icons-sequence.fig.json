@@ -1,0 +1,18 @@
+{
+  "kind": "sequence",
+  "title": "ログインの流れ（アイコンつきのシーケンス図の例）",
+  "desc": "利用者がログインすると、API が認証サービスでパスキーを確かめ、データベースに記録してから、トークンを返す。アイコンは、仕様の隣の icons/ に置いた自作の SVG。",
+  "participants": [
+    { "id": "user", "name": "利用者", "sub": "ブラウザ", "icon": "icons/user.svg" },
+    { "id": "api", "name": "ログイン API", "cls": "k1", "icon": "icons/edge.svg" },
+    { "id": "auth", "name": "認証サービス", "icon": "icons/auth.svg" },
+    { "id": "db", "name": "データベース", "icon": "icons/db.svg" }
+  ],
+  "items": [
+    { "from": "user", "to": "api", "label": "ログインする" },
+    { "from": "api", "to": "auth", "label": "パスキーを確かめる" },
+    { "from": "auth", "to": "api", "label": "本人の確認", "type": "return" },
+    { "from": "api", "to": "db", "label": "ログインを記録する" },
+    { "from": "api", "to": "user", "label": "トークン", "type": "return" }
+  ]
+}

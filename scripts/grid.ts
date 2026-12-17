@@ -1,7 +1,7 @@
 // 格子の図（構成図、レイヤー構成、コンテキスト図、フローチャート、スイムレーンつきのアクティビティ図）。節点に row と col を書くと、配置と矢印の経路が自動で決まる。
 // 同じ入力なら同じ出力。矢印は直交で、節点を避ける経路を探す。見つからないときは、row と col を見直す。
-import { actor, arrow, box, diamond, finalNode, fit, forkBar, frame, group, iconBox, iconSize, initialNode, laneBand, legend, lineLabel, r1, store, terminator, text, textWidth, type BoxClass } from "./svg-parts.ts";
-import type { IconLoader } from "./icon.ts";
+import { actor, arrow, box, diamond, diamondIconRows, diamondWidthAt, finalNode, fit, forkBar, frame, group, iconBox, iconSize, initialNode, laneBand, legend, lineLabel, r1, store, terminator, text, textWidth, type BoxClass } from "./svg-parts.ts";
+import { resolveIcon, type IconLoader } from "./icon.ts";
 import { need } from "./charts-more.ts";
 
 export type Shape = "box" | "terminator" | "decision" | "actor" | "store" | "initial" | "final" | "bar";
@@ -21,7 +21,7 @@ export interface GridNode {
   cls?: BoxClass;
   /** 比較（compare）で、追加・削除の印を付ける。 */
   diff?: "add" | "remove";
-  /** 箱の左に置くアイコン。仕様のファイルがあるディレクトリからの、SVG ファイルへの相対パス。shape が box のときだけ。 */
+  /** アイコン。仕様のファイルがあるディレクトリからの、SVG ファイルへの相対パス。initial、final、bar には付けられない。 */
   icon?: string;
 }
 export interface GridEdge {
@@ -88,14 +88,26 @@ const sizeOf = (n: GridNode, dir?: GridLanes["dir"]): { w: number; h: number } =
   const lines = n.lines ?? [];
   const lw = Math.max(...lines.map((l, i) => textWidth(l, i === 0 ? 12 : 11, i === 0 ? 600 : 400)));
   const lh = lines.length;
+  if (n.icon !== undefined) {
+    // アイコンの分だけ、広く（判断は高く）する。置き場所は、svg-parts.ts の各部品
+    const s = iconSize(lh);
+    if (shape === "decision") {
+      const h = Math.max(68, lh * 15 + 36) + s + 6 + (lh - 1) * 15;
+      const { y0 } = diamondIconRows(lh);
+      // どの行も、その高さでのひし形の幅に収まる幅にする
+      const w = Math.max(132, ...lines.map((l, i) => Math.ceil(((textWidth(l, 12, 600) + 12) * h) / (h - 2 * (Math.abs(y0 + i * 15 - 4) + 6))) + 1));
+      need(diamondWidthAt(w, h, 0) > 0, "grid: 判断の行が多すぎて、アイコンと一緒に収まらない");
+      return { w, h };
+    }
+    if (shape === "store") return { w: Math.max(112, Math.ceil(lw + s + 32)), h: Math.max(56, lh * 16 + 28, s + 7 + 16) };
+    if (shape === "actor") return { w: Math.max(124, Math.ceil(lw + 28 + s + 4)), h: Math.max(48, lh * 16 + 22, s + 16) };
+    if (shape === "terminator") return { w: Math.max(104, Math.ceil(lw + s + 42)), h: Math.max(40, lh * 16 + 20, s + 12) };
+    return { w: Math.max(112, Math.ceil(lw + s + 32)), h: Math.max(44, lh * 16 + 20, s + 16) };
+  }
   if (shape === "decision") return { w: Math.max(132, Math.ceil(lw * 1.7 + 24)), h: Math.max(68, lh * 15 + 36) };
   if (shape === "store") return { w: Math.max(112, Math.ceil(lw + 32)), h: Math.max(56, lh * 16 + 28) };
   if (shape === "actor") return { w: Math.max(124, Math.ceil(lw + 28 + 18)), h: Math.max(48, lh * 16 + 22) };
   if (shape === "terminator") return { w: Math.max(104, Math.ceil(lw + 40)), h: Math.max(40, lh * 16 + 20) };
-  if (n.icon !== undefined) {
-    const s = iconSize(lh);
-    return { w: Math.max(112, Math.ceil(lw + s + 32)), h: Math.max(44, lh * 16 + 20, s + 16) };
-  }
   return { w: Math.max(112, Math.ceil(lw + 28)), h: Math.max(44, lh * 16 + 20) };
 };
 
@@ -114,20 +126,10 @@ export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: Icon
     for (const [k, v] of [["colSpan", n.colSpan], ["rowSpan", n.rowSpan]] as const) need(v === undefined || (Number.isInteger(v) && v >= 1), `grid: 節点「${n.id}」の ${k} は 1 以上の整数`);
     need(!((n.colSpan ?? 1) > 1 && (n.rowSpan ?? 1) > 1), `grid: 節点「${n.id}」に colSpan と rowSpan の両方がある`);
     byId.set(n.id, n);
-    if (n.icon === undefined) continue;
-    need(typeof n.icon === "string" && n.icon !== "", `grid: 節点「${n.id}」の icon は、SVG ファイルへの相対パスで書く`);
-    need((n.shape ?? "box") === "box", `grid: 節点「${n.id}」の icon は、shape が box のときだけ使える（shape は「${n.shape}」）`);
-    need(loadIcon, `grid: 節点「${n.id}」の icon を読む基準のディレクトリがない（figure.ts で、仕様のファイルから作る）`);
+    need(n.icon === undefined || !MARKS.includes(shape), `grid: 節点「${n.id}」（${shape}）には、icon を付けられない。文字のない記号のため`);
   }
   const icons = new Map<string, string>();
-  for (const n of p.nodes) {
-    if (n.icon === undefined) continue;
-    try {
-      icons.set(n.id, (loadIcon as IconLoader)(n.icon));
-    } catch (e) {
-      throw new Error(`grid: 節点「${n.id}」の ${(e as Error).message}`);
-    }
-  }
+  for (const n of p.nodes) if (n.icon !== undefined) icons.set(n.id, resolveIcon(loadIcon, n.icon, `grid: 節点「${n.id}」`));
   for (const e of p.edges ?? []) {
     need(byId.has(e.from) && byId.has(e.to), `grid: 矢印の端「${e.from}」→「${e.to}」が nodes にない`);
     need(!(e.dashed && e.dotted), `grid: 矢印「${e.from}」→「${e.to}」に dashed と dotted の両方がある`);
@@ -368,7 +370,11 @@ export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: Icon
     if (shape === "initial") body += initialNode(r.cx, r.cy, r.w);
     else if (shape === "final") body += finalNode(r.cx, r.cy, r.w);
     else if (shape === "bar") body += forkBar(r.x, r.y, r.w, r.h);
-    else body += href !== undefined ? iconBox(r.x, r.y, r.w, r.h, lines, cls, href) : shape === "decision" ? diamond(r.cx, r.cy, r.w, r.h, lines, cls) : shape === "terminator" ? terminator(r.x, r.y, r.w, r.h, lines, cls) : shape === "store" ? store(r.x, r.y, r.w, r.h, lines, cls) : shape === "actor" ? actor(r.x, r.y, r.w, r.h, lines, cls) : box(r.x, r.y, r.w, r.h, lines, cls);
+    else if (shape === "decision") body += diamond(r.cx, r.cy, r.w, r.h, lines, cls, href);
+    else if (shape === "terminator") body += terminator(r.x, r.y, r.w, r.h, lines, cls, href);
+    else if (shape === "store") body += store(r.x, r.y, r.w, r.h, lines, cls, href);
+    else if (shape === "actor") body += actor(r.x, r.y, r.w, r.h, lines, cls, href);
+    else body += href !== undefined ? iconBox(r.x, r.y, r.w, r.h, lines, cls, href) : box(r.x, r.y, r.w, r.h, lines, cls);
     if (n.diff) body += badge(r.x + r.w - 2, r.y + 2, n.diff);
   }
   for (const { e, pts } of ordered) {
