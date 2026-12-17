@@ -2,7 +2,7 @@
 // 使い方: node figure.ts <x.fig.json…>        SVG を書く
 //         node figure.ts --check <x.fig.json…> 書かずに、隣の .svg が生成物と一致するか調べる（違えば exit 1）
 //         SVG を書くとき、矢印の交差などの警告を標準エラーに出す。--check は、警告があっても exit 1 にする。
-//         node figure.ts --arrange <x.fig.json> 格子の図（grid）の row と col を、交差が減るよう自動で入れ替えて、仕様を書き換える
+//         node figure.ts --arrange <x.fig.json> 格子の図（grid）とコラボレーション図（communication）の row と col を、交差が減るよう自動で入れ替えて、仕様を書き換える
 //         node figure.ts --table <x.fig.json>  図のデータを Markdown の表（表の双子）にして標準出力へ。構成図など、表にできない図は exit 1
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -37,8 +37,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const args = process.argv.slice(2);
   if (args[0] === "--arrange") {
     const spec = load(args[1]);
-    if (spec.kind !== "grid") {
-      console.error(`${args[1]}: --arrange は、kind が grid の図だけ`);
+    if (spec.kind !== "grid" && spec.kind !== "communication") {
+      console.error(`${args[1]}: --arrange は、kind が grid か communication の図だけ`);
       process.exit(2);
     }
     const r = arrange(spec, path.dirname(args[1]));

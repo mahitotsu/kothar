@@ -217,6 +217,36 @@ export function lineLabel(cx: number, cy: number, s: string, size = 11): string 
   return `<rect class="bg" x="${r1(cx - w / 2)}" y="${r1(cy - size / 2 - 3)}" width="${r1(w)}" height="${size + 6}"/>` + text(cx, cy + size / 2 - 2, s, "ink2", size);
 }
 
+/** メッセージの向き（r 右、l 左、u 上、d 下）。 */
+export type MsgDir = "r" | "l" | "u" | "d";
+const MSG = { size: 11, lh: 16, pad: 6, tri: 8, gap: 5 };
+
+/** メッセージのブロックの大きさ。rows は 1 行に 1 メッセージ。 */
+export function messageBlockSize(rows: { text: string }[]): { w: number; h: number } {
+  const tw = Math.max(...rows.map((r) => textWidth(r.text, MSG.size)));
+  return { w: r1(MSG.pad * 2 + MSG.tri + MSG.gap + tw), h: rows.length * MSG.lh + MSG.pad };
+}
+
+/** メッセージのブロック。背景の色で線を切り、行の頭に向きの三角（送り手から受け手へ）を描く。文字の矢印は、フォントに頼るので使わない。中心の座標を与える。 */
+export function messageBlock(cx: number, cy: number, rows: { dir: MsgDir; text: string }[]): string {
+  const { w, h } = messageBlockSize(rows);
+  const x = cx - w / 2, y = cy - h / 2;
+  let out = `<rect class="bg" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" rx="3"/>`;
+  rows.forEach((r, i) => {
+    const ty = y + MSG.pad / 2 + MSG.lh * i + MSG.lh / 2;
+    const tx = x + MSG.pad + MSG.tri / 2;
+    const q = MSG.tri / 2;
+    const pts =
+      r.dir === "r" ? [[tx - q, ty - q], [tx + q, ty], [tx - q, ty + q]] :
+      r.dir === "l" ? [[tx + q, ty - q], [tx - q, ty], [tx + q, ty + q]] :
+      r.dir === "d" ? [[tx - q, ty - q], [tx + q, ty - q], [tx, ty + q]] :
+      [[tx - q, ty + q], [tx + q, ty + q], [tx, ty - q]];
+    out += `<polygon class="head" points="${pts.map(([a, b]) => `${r1(a)},${r1(b)}`).join(" ")}"/>`;
+    out += text(x + MSG.pad + MSG.tri + MSG.gap, ty + 4, r.text, "ink", MSG.size, "start");
+  });
+  return out;
+}
+
 /** 円の印（点）。表面の色の輪を付け、線や他の点と重なっても読める。 */
 export const dot = (x: number, y: number, cls: string, r = 5): string => `<circle class="${cls} ring" cx="${r1(x)}" cy="${r1(y)}" r="${r}"/>`;
 

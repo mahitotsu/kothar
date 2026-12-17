@@ -15,10 +15,10 @@ export interface CompareSpec {
 }
 
 /** 配置の警告（矢印の交差、節点の横切り）。 */
-export const compareWarnings = (c: CompareSpec, loadIcon?: IconLoader): string[] => [...layoutGrid(c.before, false, loadIcon).warnings.map((w) => `変更前の図: ${w}`), ...layoutGrid(c.after, false, loadIcon).warnings.map((w) => `変更後の図: ${w}`)];
+export const compareWarnings = (c: CompareSpec, loadIcon?: IconLoader): string[] => [...layoutGrid(c.before, { loadIcon }).warnings.map((w) => `変更前の図: ${w}`), ...layoutGrid(c.after, { loadIcon }).warnings.map((w) => `変更後の図: ${w}`)];
 
 export function compare(c: CompareSpec, loadIcon?: IconLoader): string {
-  const [b, a] = [layoutGrid(c.before, false, loadIcon), layoutGrid(c.after, false, loadIcon)];
+  const [b, a] = [layoutGrid(c.before, { loadIcon }), layoutGrid(c.after, { loadIcon })];
   const gap = 48, m = 20, head = 28;
   const total = b.w + a.w + gap;
   const s = Math.min(1, (W - m * 2) / total);

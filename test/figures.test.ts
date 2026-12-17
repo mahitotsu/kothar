@@ -10,6 +10,7 @@ import { niceTicks } from "../scripts/charts-more.ts";
 import { generate, stale, svgPath, tableOf } from "../scripts/figure.ts";
 import { figureTable, lintFigure, renderFigure, type FigureSpec } from "../scripts/render-figure.ts";
 import type { GridSpec } from "../scripts/grid.ts";
+import type { CommunicationSpec } from "../scripts/communication.ts";
 import { textWidth } from "../scripts/svg-parts.ts";
 
 const specs = readdirSync("templates/figures").filter((f) => f.endsWith(".fig.json")).map((f) => `templates/figures/${f}`);
@@ -381,4 +382,56 @@ describe("スイムレーンと、アクティビティ図の記号", () => {
     for (const node of r.spec.nodes) assert.equal(node.row, s.nodes.find((m) => m.id === node.id)!.row);
   });
   it("スイムレーンの図は、表にならない（null）", () => assert.equal(tableOf("templates/figures/example-swimlane.fig.json"), null));
+});
+
+describe("コラボレーション図（communication）", () => {
+  const o = (id: string, row: number, col: number, extra: object = {}) => ({ id, row, col, lines: [id], ...extra });
+  const spec = (objects: object[], messages: object[], extra: object = {}) => ({ ...base, kind: "communication", objects, messages, ...extra }) as CommunicationSpec;
+  const two = [o("a", 0, 0), o("b", 0, 1)];
+  const bad = (s: CommunicationSpec, re: RegExp) => assert.throws(() => renderFigure(s), re);
+
+  it("入力の検査: 知らないオブジェクト、自分への呼び出し、seq の一部だけ・重複、使えない shape", () => {
+    bad(spec(two, [{ from: "a", to: "z", label: "x" }]), /objects にない/);
+    bad(spec(two, [{ from: "a", to: "a", label: "x" }]), /シーケンス図/);
+    bad(spec(two, [{ from: "a", to: "b", label: "x", seq: "1" }, { from: "b", to: "a", label: "y" }]), /全部のメッセージに書くか/);
+    bad(spec(two, [{ from: "a", to: "b", label: "x", seq: "1" }, { from: "b", to: "a", label: "y", seq: "1" }]), /重複/);
+    bad(spec([o("a", 0, 0, { shape: "decision" }), o("b", 0, 1)], []), /box、actor、store/);
+    bad(spec(two, [], { links: [{ between: ["a", "a"] }] }), /両端が同じ/);
+  });
+  it("同じ組のメッセージは 1 本のリンクにまとまり、逆向きの三角が両方ある。リンクに矢じりはない", () => {
+    const s = renderFigure(spec(two, [{ from: "a", to: "b", label: "行く" }, { from: "b", to: "a", label: "戻る" }]));
+    assert.equal(s.match(/<polyline class="line"/g)?.length, 1);
+    const tri = [...s.matchAll(/<polygon class="head" points="([^"]+)"/g)].map((m) => m[1].split(" ").map((p) => Number(p.split(",")[0])));
+    assert.equal(tri.length, 2, "三角はメッセージの数だけ。リンクの矢じりはない");
+    // 右向き（先端が右）と左向き（先端が左）
+    assert.ok(tri[0][1] > tri[0][0] && tri[1][1] < tri[1][0]);
+  });
+  it("番号は並び順で 1:、2:…。seq があれば、それを使う", () => {
+    const s = renderFigure(spec(two, [{ from: "a", to: "b", label: "x" }, { from: "b", to: "a", label: "y" }]));
+    assert.ok(s.includes(">1: x<") && s.includes(">2: y<"));
+    const t = renderFigure(spec(two, [{ from: "a", to: "b", label: "x", seq: "1" }, { from: "b", to: "a", label: "y", seq: "1.1" }]));
+    assert.ok(t.includes(">1.1: y<"));
+  });
+  it("links で、メッセージのないリンクを描ける", () => {
+    const s = renderFigure(spec([...two, o("c", 0, 2)], [{ from: "a", to: "b", label: "x" }], { links: [{ between: ["b", "c"] }] }));
+    assert.equal(s.match(/<polyline class="line"/g)?.length, 2);
+  });
+  it("メッセージがほかのリンクの線に重なると、警告が出る。arrange で減る", () => {
+    // a→d と c→b が、同じ通路で交差する配置
+    const crossing = spec([o("a", 0, 0), o("b", 0, 1), o("c", 1, 0), o("d", 1, 1)], [{ from: "a", to: "d", label: "x" }, { from: "c", to: "b", label: "y" }]);
+    const w = lintFigure(crossing);
+    assert.ok(w.length >= 1 && w.every((x) => x.startsWith("communication:")));
+    const r = arrange(crossing);
+    assert.ok(r.after < r.before);
+    assert.deepEqual(lintFigure(r.spec), []);
+  });
+  it("表の双子に、番号、送り手、受け手、メッセージが並ぶ", () => {
+    const t = tableOf("templates/figures/example-communication.fig.json") as string;
+    assert.ok(t.startsWith("| 番号 | 送り手 | 受け手 | メッセージ |"));
+    assert.ok(t.includes("| 5 | 注文 API | 利用者 | 完了を返す |"));
+  });
+  it("アイコンを付けられる", () => {
+    const s = renderFigure(spec([o("a", 0, 0, { icon: "icons/ok.svg" }), o("b", 0, 1)], [{ from: "a", to: "b", label: "x" }]), { baseDir: "test/fixtures" });
+    assert.equal(s.match(/<image /g)?.length, 1);
+  });
 });

@@ -1,0 +1,20 @@
+{
+  "kind": "communication",
+  "title": "注文の確定のやり取り（コラボレーション図の例）",
+  "desc": "注文 API が中心になり、在庫システム、決済サービス、データベースと順にやり取りする。利用者と注文 API の間では、注文の確定と完了の通知が往復する。",
+  "objects": [
+    { "id": "user", "row": 1, "col": 0, "shape": "actor", "lines": ["利用者", "ブラウザ"] },
+    { "id": "api", "row": 1, "col": 1, "cls": "k1", "lines": ["注文 API"] },
+    { "id": "stock", "row": 1, "col": 2, "lines": ["在庫システム"] },
+    { "id": "pay", "row": 2, "col": 1, "lines": ["決済サービス"] },
+    { "id": "db", "row": 0, "col": 1, "shape": "store", "lines": ["データベース"] }
+  ],
+  "messages": [
+    { "from": "user", "to": "api", "label": "注文を確定する" },
+    { "from": "api", "to": "stock", "label": "在庫を引き当てる" },
+    { "from": "api", "to": "pay", "label": "支払いを依頼する" },
+    { "from": "api", "to": "db", "label": "注文を記録する" },
+    { "from": "api", "to": "user", "label": "完了を返す" }
+  ],
+  "note": "番号は、やり取りの順序。三角は、メッセージの向き（送り手から受け手へ）。"
+}

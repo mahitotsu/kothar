@@ -112,7 +112,27 @@ const sizeOf = (n: GridNode, dir?: GridLanes["dir"]): { w: number; h: number } =
 };
 
 /** 格子の図の中身（SVG の断片）と、大きさを返す。比較（compare）からも使う。 */
-export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: IconLoader, lanes?: GridLanes): { body: string; w: number; h: number; warnings: string[] } {
+/** layoutGrid のオプション。gaps は列と行の間隔の下限。plain は、矢じりのない線で描き、辺のラベルを描かない（コラボレーション図のリンク）。 */
+export interface GridOptions {
+  allowCrossings?: boolean;
+  loadIcon?: IconLoader;
+  lanes?: GridLanes;
+  gaps?: { col?: number; row?: number };
+  plain?: boolean;
+}
+export interface GridLayout {
+  body: string;
+  w: number;
+  h: number;
+  warnings: string[];
+  /** 辺ごとの経路（x1,y1,x2,y2,…）。body と同じ座標。 */
+  paths: { edge: GridEdge; pts: number[] }[];
+  /** 節点の矩形。body と同じ座標。 */
+  rects: Map<string, { x: number; y: number; w: number; h: number }>;
+}
+
+export function layoutGrid(p: GridParts, opt: GridOptions = {}): GridLayout {
+  const { allowCrossings = false, loadIcon, lanes } = opt;
   need(p.nodes.length >= 1, "grid: nodes が空");
   const dir = lanes?.dir;
   const byId = new Map<string, GridNode>();
@@ -160,8 +180,8 @@ export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: Icon
     }
   }
   const hasLabel = (p.edges ?? []).some((e) => e.label);
-  const colGap = hasLabel ? 76 : 56;
-  const rowGap = (p.groups?.length ? 52 : 44) + (hasLabel ? 6 : 0);
+  const colGap = Math.max(hasLabel ? 76 : 56, opt.gaps?.col ?? 0);
+  const rowGap = Math.max((p.groups?.length ? 52 : 44) + (hasLabel ? 6 : 0), opt.gaps?.row ?? 0);
   const colW = Array<number>(ncol).fill(0);
   const rowH = Array<number>(nrow).fill(0);
   for (const n of p.nodes) {
@@ -359,7 +379,8 @@ export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: Icon
   for (const b of boxes) body += group(r1(b.x + dx), r1(b.y + dy), r1(b.w), r1(b.h), b.g.label);
   for (const { e, pts } of ordered) {
     const t = tidy(pts);
-    body += e.diff === "add" ? arrow(t, false, "ladd", "hadd") : e.diff === "remove" ? arrow(t, true, "lrem", "hrem") : arrow(t, e.dashed, e.dotted ? "dot" : "");
+    if (opt.plain) body += `<polyline class="${e.dashed ? "dash" : e.dotted ? "dot" : "line"}" points="${t.reduce<string[]>((a, v, i) => (i % 2 ? a : [...a, `${v},${t[i + 1]}`]), []).join(" ")}"/>`;
+    else body += e.diff === "add" ? arrow(t, false, "ladd", "hadd") : e.diff === "remove" ? arrow(t, true, "lrem", "hrem") : arrow(t, e.dashed, e.dotted ? "dot" : "");
   }
   for (const n of p.nodes) {
     const r = R.get(n.id) as Rect;
@@ -378,7 +399,7 @@ export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: Icon
     if (n.diff) body += badge(r.x + r.w - 2, r.y + 2, n.diff);
   }
   for (const { e, pts } of ordered) {
-    if (!e.label) continue;
+    if (!e.label || opt.plain) continue;
     const t = tidy(pts);
     const need_ = textWidth(e.label, 11) + 14;
     const segs = [];
@@ -386,7 +407,8 @@ export function layoutGrid(p: GridParts, allowCrossings = false, loadIcon?: Icon
     const seg = segs[0].len >= need_ + 8 ? segs[0] : [...segs].sort((a, b) => b.len - a.len)[0];
     body += lineLabel((seg.x1 + seg.x2) / 2, (seg.y1 + seg.y2) / 2, e.label);
   }
-  return { body, w: r1(maxX + dx), h: r1(maxY + dy), warnings };
+  const rectsOut = new Map([...R].map(([k, r]) => [k, { x: r.x, y: r.y, w: r.w, h: r.h }]));
+  return { body, w: r1(maxX + dx), h: r1(maxY + dy), warnings, paths: paths.map(({ e, t }) => ({ edge: e, pts: t })), rects: rectsOut };
 }
 
 /** 追加（＋）・削除（−）の印。円の中に、記号を線で描く。色だけに頼らない。 */
@@ -399,7 +421,7 @@ export function badge(x: number, y: number, kind: "add" | "remove"): string {
 
 export function grid(c: GridSpec, loadIcon?: IconLoader): string {
   const m = 20;
-  const { body, w, h } = layoutGrid(c, c.allowCrossings, loadIcon, c.lanes);
+  const { body, w, h } = layoutGrid(c, { allowCrossings: c.allowCrossings, loadIcon, lanes: c.lanes });
   const W2 = Math.max(720, Math.ceil(w + m * 2));
   need(W2 <= 960, `grid: 図が広すぎる（${W2}px）。列を減らす`);
   let out = `<g transform="translate(${r1((W2 - w) / 2)},${m})">${body}</g>`;
